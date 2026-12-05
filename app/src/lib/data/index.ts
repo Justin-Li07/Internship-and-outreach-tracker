@@ -4,8 +4,10 @@ import path from "node:path";
 import { companySchema, contactSchema, type Company, type Contact } from "./schema";
 import { parseJsonl } from "./parse";
 import { dedupeCompanies, mergeContacts } from "./merge";
+import { citiesFor, type City } from "./locations";
 
 export type { Company, Contact } from "./schema";
+export type { City } from "./locations";
 
 const FILES = {
   companies: "companies.jsonl",
@@ -19,6 +21,8 @@ export interface ScrapedData {
   companiesById: Map<string, Company>;
   contactsById: Map<string, Contact>;
   contactsByCompany: Map<string, Contact[]>;
+  /** City sections each company belongs to (normalized from `location`). */
+  citiesByCompany: Map<string, City[]>;
   warnings: string[];
   source: "data" | "fixtures";
   dir: string;
@@ -28,11 +32,11 @@ export interface ScrapedData {
 /** /data lives next to /app. Override with DATA_DIR if needed. */
 export function dataDir() {
   return process.env.DATA_DIR
-    ? path.resolve(process.env.DATA_DIR)
-    : path.resolve(process.cwd(), "..", "data");
+    ? path.resolve(/*turbopackIgnore: true*/ process.env.DATA_DIR)
+    : path.resolve(/*turbopackIgnore: true*/ process.cwd(), "..", "data");
 }
 
-const fixturesDir = () => path.resolve(process.cwd(), "fixtures");
+const fixturesDir = () => path.resolve(/*turbopackIgnore: true*/ process.cwd(), "fixtures");
 
 function readIfExists(file: string): string | null {
   try {
@@ -83,6 +87,7 @@ function load(dir: string, source: ScrapedData["source"]): ScrapedData {
 
   const companiesById = new Map(companies.map((c) => [c.id, c]));
   const contactsById = new Map(contacts.map((c) => [c.id, c]));
+  const citiesByCompany = new Map(companies.map((c) => [c.id, citiesFor(c.location)]));
   const contactsByCompany = new Map<string, Contact[]>();
   let orphans = 0;
   for (const c of contacts) {
@@ -103,6 +108,7 @@ function load(dir: string, source: ScrapedData["source"]): ScrapedData {
     companiesById,
     contactsById,
     contactsByCompany,
+    citiesByCompany,
     warnings,
     source,
     dir,
