@@ -33,14 +33,14 @@ export function CityContactFilters() {
   }, [q]);
 
   return (
-    <div className={`flex flex-col gap-2 sm:flex-row ${pending ? "opacity-70" : ""}`}>
+    <div className={`flex flex-col gap-2 transition-opacity sm:flex-row ${pending ? "opacity-70" : ""}`} aria-busy={pending}>
       <input
         type="search"
         value={q}
         onChange={(e) => setQ(e.target.value)}
         placeholder="Search people, titles, companies…"
         aria-label="Search contacts"
-        className="field h-11 flex-1 text-base sm:text-sm"
+        className="field h-11 flex-1"
       />
       <select
         value={params.get("status") ?? "all"}

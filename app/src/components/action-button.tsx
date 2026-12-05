@@ -19,30 +19,33 @@ export function ActionButton({
 }) {
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
-  const styles = {
-    primary:
-      "bg-zinc-900 text-white hover:bg-zinc-700 dark:bg-white dark:text-zinc-900 dark:hover:bg-zinc-200 shadow-sm",
-    secondary:
-      "border-soft border bg-[var(--card)] hover:border-violet-300 hover:shadow-sm dark:hover:border-violet-500/40",
-    ghost: "text-muted hover:bg-zinc-100 hover:text-zinc-900 dark:hover:bg-white/5 dark:hover:text-white",
-  };
+  const styles = { primary: "btn-primary", secondary: "btn-secondary", ghost: "btn-ghost" };
   return (
     <span className="inline-flex flex-col items-end">
       <button
         type="button"
         disabled={pending}
+        aria-busy={pending}
         onClick={() =>
           start(async () => {
             setError(null);
-            const r = await action();
-            if (!r.ok) setError(r.error);
+            try {
+              const r = await action();
+              if (!r.ok) setError(r.error);
+            } catch {
+              setError("Something went wrong. Try again.");
+            }
           })
         }
-        className={`inline-flex h-9 items-center justify-center gap-1.5 rounded-full px-4 text-sm font-semibold whitespace-nowrap transition active:scale-[0.98] disabled:opacity-60 ${styles[variant]} ${className}`}
+        className={`btn ${styles[variant]} ${className}`}
       >
         {pending ? (pendingLabel ?? "Saving…") : children}
       </button>
-      {error && <span className="mt-1 text-xs text-rose-600">{error}</span>}
+      {error && (
+        <span role="alert" className="mt-1 text-xs text-rose-600 dark:text-rose-400">
+          {error}
+        </span>
+      )}
     </span>
   );
 }

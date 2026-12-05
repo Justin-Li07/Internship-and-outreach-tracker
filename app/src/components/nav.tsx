@@ -28,7 +28,7 @@ function Active({ render }: { render: (isActive: IsActive) => React.ReactNode })
 
 export function Logo() {
   return (
-    <Link href="/" className="group flex items-center gap-2 font-bold tracking-tight">
+    <Link href="/" aria-label="Kindling home" className="group -ml-1 flex items-center gap-2 rounded-xl p-1 font-bold tracking-tight">
       <span className="bg-glow grid size-8 place-items-center rounded-xl shadow-sm transition-transform group-hover:rotate-6">
         <svg viewBox="0 0 24 24" className="size-4.5 fill-white" aria-hidden>
           <path d="M12 2c1 3.5 4.5 5.5 4.5 10a4.5 4.5 0 1 1-9 0c0-2 1-3.2 2-4 0 1.6.8 2.7 2 3-.6-3 0-6.3.5-9z" />
@@ -44,12 +44,13 @@ export function Header() {
     <header className="border-soft sticky top-0 z-30 border-b bg-[var(--bg)]/80 backdrop-blur-xl">
       <div className="mx-auto flex h-16 max-w-5xl items-center gap-4 px-4 sm:px-6">
         <Logo />
-        <nav className="ml-4 hidden items-center gap-1 sm:flex">
+        <nav aria-label="Main" className="ml-4 hidden items-center gap-1 sm:flex">
           <WithActive render={(isActive) => LINKS.map((l) => (
             <Link
               key={l.href}
               href={l.href}
-              className={`rounded-full px-3.5 py-1.5 text-sm font-medium transition-colors ${
+              aria-current={isActive(l.href) ? "page" : undefined}
+              className={`inline-flex h-9 items-center rounded-full px-3.5 text-sm font-medium transition-colors ${
                 isActive(l.href)
                   ? "bg-zinc-900 text-white dark:bg-white dark:text-zinc-900"
                   : "text-muted hover:bg-zinc-100 hover:text-zinc-900 dark:hover:bg-white/5 dark:hover:text-white"
@@ -70,7 +71,10 @@ export function Header() {
 
 export function MobileNav() {
   return (
-    <nav className="border-soft fixed inset-x-0 bottom-0 z-30 border-t bg-[var(--bg)]/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl sm:hidden">
+    <nav
+      aria-label="Main"
+      className="border-soft fixed inset-x-0 bottom-0 z-30 border-t bg-[var(--bg)]/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl sm:hidden"
+    >
       <div className="grid grid-cols-3">
         <WithActive render={(isActive) => LINKS.map((l) => {
           const active = isActive(l.href);
@@ -78,7 +82,8 @@ export function MobileNav() {
             <Link
               key={l.href}
               href={l.href}
-              className={`flex flex-col items-center gap-1 py-2.5 text-[11px] font-medium transition-colors ${
+              aria-current={active ? "page" : undefined}
+              className={`flex min-h-14 flex-col items-center justify-center gap-1 py-2 text-[11px] font-medium transition-colors ${
                 active ? "text-zinc-900 dark:text-white" : "text-muted"
               }`}
             >

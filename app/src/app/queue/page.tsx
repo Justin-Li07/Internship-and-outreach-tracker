@@ -18,7 +18,7 @@ export default function QueuePage(props: PageProps<"/queue">) {
         title="To reach out"
         sub="Not contacted yet, best first: hiring companies → founders, product & growth → verified emails."
       />
-      <Suspense fallback={<ListSkeleton />}>
+      <Suspense fallback={<ListSkeleton filters={false} />}>
         <Queue {...props} />
       </Suspense>
     </div>
@@ -39,19 +39,20 @@ async function Queue({ searchParams }: PageProps<"/queue">) {
       <p className="text-muted text-sm">
         {total} {total === 1 ? "person" : "people"} waiting · “Mark contacted” sets today and a follow-up in 5 days
       </p>
-      <ol className="space-y-2.5">
-        {items.map(({ contact, company, priorityTitle }, i) => (
+      <ol className="fade-in space-y-2.5">
+        {items.map(({ contact, company }, i) => (
           <li key={contact.id} className="card card-hover flex flex-col gap-3 p-4 sm:flex-row sm:items-center">
-            <span className="text-muted hidden w-6 shrink-0 text-right text-sm font-semibold tabular-nums sm:block">{i + 1}</span>
+            <span className="text-muted hidden w-6 shrink-0 text-right text-sm font-semibold tabular-nums sm:block" aria-hidden>
+              {i + 1}
+            </span>
             <div className="min-w-0 flex-1 space-y-2">
               <ContactHeader contact={contact} company={company} />
               <div className="flex flex-wrap gap-1.5 pl-[52px]">
                 {company && <HiringChip hiring={company.hiring} />}
                 {company?.yc_batch && <Chip>{company.yc_batch}</Chip>}
-                {!priorityTitle && !contact.email && <Chip>No email</Chip>}
               </div>
             </div>
-            <div className="flex justify-end">
+            <div className="flex sm:justify-end [&>span]:w-full sm:[&>span]:w-auto">
               <ActionButton action={markContacted.bind(null, contact.id)} variant="primary" pendingLabel="Marking…" className="w-full sm:w-auto">
                 ✓ Mark contacted
               </ActionButton>
@@ -64,7 +65,7 @@ async function Queue({ searchParams }: PageProps<"/queue">) {
           <Link
             href={`/queue?show=${limit + STEP}`}
             scroll={false}
-            className="border-soft rounded-full border bg-[var(--card)] px-5 py-2 text-sm font-semibold transition hover:border-violet-300 hover:shadow-sm"
+            className="btn btn-secondary px-5"
           >
             Show more ({total - items.length} left)
           </Link>

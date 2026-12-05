@@ -14,7 +14,7 @@ export default function TodayPage() {
   return (
     <div className="space-y-6">
       <SectionTitle title="Today" sub="Follow-ups due today or overdue, oldest first." />
-      <Suspense fallback={<ListSkeleton rows={3} />}>
+      <Suspense fallback={<ListSkeleton rows={3} filters={false} />}>
         <Today />
       </Suspense>
     </div>
@@ -40,7 +40,7 @@ function Group({ title, tone, items, todayIso }: { title: string; tone: string; 
       <h2 className={`mb-3 text-sm font-bold tracking-wide uppercase ${tone}`}>
         {title} · {items.length}
       </h2>
-      <ul className="space-y-2.5">
+      <ul className="fade-in space-y-2.5">
         {items.map(({ record, contact, company }) => (
           <li key={record.contactId} className="card p-4 sm:p-5">
             <div className="flex items-start justify-between gap-3">
@@ -49,14 +49,14 @@ function Group({ title, tone, items, todayIso }: { title: string; tone: string; 
               ) : (
                 <p className="text-muted text-sm">Contact no longer in scraped data ({record.contactId})</p>
               )}
-              <StatusPill status={record.status} />
+              <StatusPill status={record.status} className="hidden sm:inline-flex" />
             </div>
             <p className="text-muted mt-3 text-xs">
               Due <span className="font-semibold text-zinc-700 dark:text-zinc-200">{relativeDay(record.nextFollowUp!, todayIso)}</span>
               {record.contactedOn && <> · first contacted {relativeDay(record.contactedOn, todayIso).toLowerCase()}</>}
             </p>
             {record.notes && <p className="mt-2 line-clamp-2 rounded-xl bg-zinc-50 px-3 py-2 text-sm dark:bg-white/5">{record.notes}</p>}
-            <div className="mt-3 flex flex-wrap items-center gap-2">
+            <div className="mt-3 flex flex-wrap items-start gap-2">
               <ActionButton action={followedUp.bind(null, record.contactId)} variant="primary">
                 ✓ Followed up · next in 5d
               </ActionButton>

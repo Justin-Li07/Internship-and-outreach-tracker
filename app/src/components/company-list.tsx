@@ -26,38 +26,52 @@ export async function CompanyList({
         cities={facets.cities.map((c) => ({ ...c.city, count: c.count }))}
         showCity={!fixedCity}
       />
-      <p className="text-muted text-sm">
+      <p className="text-muted text-sm" aria-live="polite">
         {total} compan{total === 1 ? "y" : "ies"}
+        {pages > 1 && ` · page ${page} of ${pages}`}
       </p>
 
       {rows.length === 0 ? (
-        <Empty title="No companies match">Try clearing a filter or searching for something else.</Empty>
+        <Empty title="No companies match">Try a different search, or hit “Clear filters” above.</Empty>
       ) : (
-        <ul className="space-y-2.5">
+        <ul className="fade-in space-y-2.5">
           {rows.map(({ company: c, contactCount, status, dueCount, cities }) => (
             <li key={c.id}>
               <Link href={`/companies/${encodeURIComponent(c.id)}`} className="card card-hover block p-4 sm:p-5">
                 <div className="flex items-start gap-3">
-                  <div className="bg-glow grid size-10 shrink-0 place-items-center rounded-2xl text-sm font-bold text-white shadow-sm">
+                  <div className="bg-glow grid size-10 shrink-0 place-items-center rounded-2xl text-sm font-bold text-white shadow-sm" aria-hidden>
                     {c.name.replace(/[^a-z0-9]/gi, "").slice(0, 1).toUpperCase() || "?"}
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                      <h3 className="truncate font-semibold">{c.name}</h3>
+                      <h3 className="min-w-0 truncate font-semibold">{c.name}</h3>
                       {c.yc_batch && <Chip tone="violet">{c.yc_batch}</Chip>}
                       <HiringChip hiring={c.hiring} />
                     </div>
                     {c.one_liner && <p className="text-muted mt-0.5 line-clamp-2 text-sm">{c.one_liner}</p>}
                     <div className="text-muted mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
-                      <span>📍 {cities.map((x) => x.label).join(" · ")}</span>
-                      <span>
-                        👤 {contactCount} contact{contactCount === 1 ? "" : "s"}
+                      {cities.length > 0 && (
+                        <span>
+                          <span aria-hidden>📍 </span>
+                          {cities.map((x) => x.label).join(" · ")}
+                        </span>
+                      )}
+                      <span className={contactCount > 0 ? "font-medium text-zinc-700 dark:text-zinc-200" : ""}>
+                        <span aria-hidden>👤 </span>
+                        {contactCount} contact{contactCount === 1 ? "" : "s"}
                       </span>
                       {c.roles_open.length > 0 && (
-                        <span className="truncate">💼 {c.roles_open.slice(0, 2).join(", ")}{c.roles_open.length > 2 ? ` +${c.roles_open.length - 2}` : ""}</span>
+                        <span className="max-w-full truncate">
+                          <span aria-hidden>💼 </span>
+                          {c.roles_open.slice(0, 2).join(", ")}
+                          {c.roles_open.length > 2 ? ` +${c.roles_open.length - 2}` : ""}
+                        </span>
                       )}
                       {dueCount > 0 && (
-                        <span className="font-semibold text-violet-700 dark:text-violet-300">⏰ {dueCount} follow-up due</span>
+                        <span className="font-semibold text-violet-700 dark:text-violet-300">
+                          <span aria-hidden>⏰ </span>
+                          {dueCount} follow-up{dueCount === 1 ? "" : "s"} due
+                        </span>
                       )}
                     </div>
                   </div>
@@ -91,12 +105,19 @@ export async function CompanyList({
   );
 }
 
-export function ListSkeleton({ rows = 5 }: { rows?: number }) {
+export function ListSkeleton({ rows = 5, filters = true }: { rows?: number; filters?: boolean }) {
   return (
-    <div className="space-y-2.5">
-      <div className="card h-11 animate-pulse rounded-2xl" />
+    <div className="space-y-2.5" aria-busy="true" aria-label="Loading">
+      {filters && <div className="card h-11 animate-pulse rounded-2xl" />}
       {Array.from({ length: rows }, (_, i) => (
-        <div key={i} className="card h-24 animate-pulse" />
+        <div key={i} className="card flex animate-pulse items-start gap-3 p-4 sm:p-5">
+          <div className="size-10 shrink-0 rounded-2xl bg-zinc-200/70 dark:bg-white/10" />
+          <div className="flex-1 space-y-2 pt-1">
+            <div className="h-3.5 w-2/5 rounded-full bg-zinc-200/70 dark:bg-white/10" />
+            <div className="h-3 w-4/5 rounded-full bg-zinc-200/50 dark:bg-white/5" />
+            <div className="h-3 w-1/3 rounded-full bg-zinc-200/50 dark:bg-white/5" />
+          </div>
+        </div>
       ))}
     </div>
   );

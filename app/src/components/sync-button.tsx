@@ -5,21 +5,25 @@ import { syncData } from "@/app/actions";
 
 export function SyncButton() {
   const [pending, start] = useTransition();
-  const [done, setDone] = useState(false);
+  const [state, setState] = useState<"idle" | "done" | "error">("idle");
 
   return (
     <button
       type="button"
       onClick={() =>
         start(async () => {
-          await syncData();
-          setDone(true);
-          setTimeout(() => setDone(false), 1500);
+          let ok = false;
+          try {
+            ok = (await syncData()).ok;
+          } catch {}
+          setState(ok ? "done" : "error");
+          setTimeout(() => setState("idle"), ok ? 1500 : 3000);
         })
       }
       disabled={pending}
-      title="Re-read the scraped data files"
-      className="border-soft flex h-9 items-center gap-1.5 rounded-full border bg-[var(--card)] px-3.5 text-sm font-medium transition hover:border-violet-300 hover:shadow-sm disabled:opacity-70 dark:hover:border-violet-500/40"
+      aria-busy={pending}
+      title={state === "error" ? "Sync failed. Check the data files and try again." : "Re-read the scraped data files"}
+      className="btn btn-secondary px-3.5 font-medium"
     >
       <svg
         viewBox="0 0 24 24"
@@ -31,7 +35,9 @@ export function SyncButton() {
       >
         <path d="M21 12a9 9 0 1 1-2.64-6.36M21 4v5h-5" />
       </svg>
-      <span>{pending ? "Syncing" : done ? "Synced" : "Sync"}</span>
+      <span aria-live="polite" className={state === "error" ? "text-rose-600 dark:text-rose-400" : ""}>
+        {pending ? "Syncing" : state === "done" ? "Synced" : state === "error" ? "Failed" : "Sync"}
+      </span>
     </button>
   );
 }

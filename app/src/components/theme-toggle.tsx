@@ -13,7 +13,8 @@ export function ThemeToggle() {
       type="button"
       onClick={toggle}
       aria-label="Toggle dark mode"
-      className="border-soft grid size-9 place-items-center rounded-full border bg-[var(--card)] transition hover:border-violet-300 hover:shadow-sm dark:hover:border-violet-500/40"
+      title="Toggle dark mode"
+      className="btn btn-secondary size-10 px-0"
     >
       {/* Both icons render; CSS shows the right one, so no hydration mismatch. */}
       <svg viewBox="0 0 24 24" className="size-4 fill-none stroke-current dark:hidden" strokeWidth={2} strokeLinecap="round" aria-hidden>

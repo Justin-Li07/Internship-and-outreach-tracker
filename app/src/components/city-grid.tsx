@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { getCities } from "@/lib/views";
+import { Empty } from "./ui";
 
 const ACCENTS = [
   "from-pink-400/25 to-orange-300/20",
@@ -9,9 +10,20 @@ const ACCENTS = [
 ];
 
 /** One card per city section. Click → that city's companies + contacts. */
+export function CityGridSkeleton() {
+  return (
+    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4" aria-busy="true" aria-label="Loading cities">
+      {[0, 1, 2, 3].map((i) => (
+        <div key={i} className="card h-[124px] animate-pulse" />
+      ))}
+    </div>
+  );
+}
+
 export async function CityGrid() {
   const cities = await getCities();
-  if (cities.length === 0) return null;
+  if (cities.length === 0)
+    return <Empty title="No cities yet">Cities appear once companies with a location are synced.</Empty>;
 
   return (
     <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
@@ -27,7 +39,7 @@ export async function CityGrid() {
           />
           <div className="relative">
             <p className="truncate font-bold tracking-tight">
-              {c.city.slug === "remote" ? "🌎 " : "📍 "}
+              <span aria-hidden>{c.city.slug === "remote" ? "🌎 " : "📍 "}</span>
               {c.city.label}
             </p>
             <p className="mt-2 text-2xl font-bold tabular-nums">{c.count}</p>
@@ -38,6 +50,11 @@ export async function CityGrid() {
             <p className="text-muted mt-1 text-xs">
               {c.contacts} contact{c.contacts === 1 ? "" : "s"} · {c.contacted} reached
             </p>
+            {c.contacts > 0 && (
+              <div className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-zinc-900/5 dark:bg-white/10" aria-hidden>
+                <div className="h-full rounded-full bg-violet-400 transition-[width] duration-500" style={{ width: `${Math.round((c.contacted / c.contacts) * 100)}%` }} />
+              </div>
+            )}
           </div>
         </Link>
       ))}

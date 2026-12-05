@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { CityGrid } from "@/components/city-grid";
+import { CityGrid, CityGridSkeleton } from "@/components/city-grid";
 import { CompanyList, ListSkeleton } from "@/components/company-list";
 import { Dashboard, DashboardSkeleton } from "@/components/dashboard";
 import { DataBanner } from "@/components/data-banner";
@@ -19,7 +19,7 @@ export default function Home({ searchParams }: PageProps<"/">) {
 
       <section>
         <SectionTitle title="Cities" sub="Companies grouped by where they are. Tap a city to see its companies and contacts." />
-        <Suspense fallback={<div className="card h-32 animate-pulse" />}>
+        <Suspense fallback={<CityGridSkeleton />}>
           <CityGrid />
         </Suspense>
       </section>

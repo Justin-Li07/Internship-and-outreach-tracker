@@ -3,14 +3,22 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { ContactCard } from "@/components/contact-card";
 import { ListSkeleton } from "@/components/company-list";
-import { Chip, Empty, HiringChip, SectionTitle, StatusPill } from "@/components/ui";
+import { BackLink, Chip, Empty, HiringChip, SectionTitle, StatusPill } from "@/components/ui";
 import { getCompanyEvents } from "@/lib/db/repo";
 import { companyStatus } from "@/lib/outreach/logic";
 import { getCompanyDetail } from "@/lib/views";
 
 export default function CompanyPage(props: PageProps<"/companies/[id]">) {
   return (
-    <Suspense fallback={<ListSkeleton rows={3} />}>
+    <Suspense
+      fallback={
+        <div className="space-y-8" aria-busy="true" aria-label="Loading company">
+          <div className="h-10" />
+          <div className="card h-56 animate-pulse rounded-4xl" />
+          <ListSkeleton rows={2} filters={false} />
+        </div>
+      }
+    >
       <Company {...props} />
     </Suspense>
   );
@@ -33,16 +41,15 @@ async function Company({ params }: PageProps<"/companies/[id]">) {
 
   return (
     <div className="space-y-8">
-      <Link href="/" className="text-muted text-sm font-medium transition hover:text-zinc-900 dark:hover:text-white">
-        ← Companies
-      </Link>
+      <title>{`${company?.name ?? "Company"} · Kindling`}</title>
+      <BackLink href="/#companies">All companies</BackLink>
 
       {/* Company info */}
       <header className="card relative overflow-hidden rounded-4xl p-6 sm:p-8">
         <div className="hero-blobs" aria-hidden />
         <div className="relative space-y-3">
           <div className="flex flex-wrap items-start justify-between gap-3">
-            <h1 className="text-3xl font-extrabold tracking-tight sm:text-4xl">{company?.name ?? "Unknown company"}</h1>
+            <h1 className="min-w-0 text-3xl font-extrabold tracking-tight break-words sm:text-4xl">{company?.name ?? "Unknown company"}</h1>
             <StatusPill status={status} className="mt-2" />
           </div>
           {company?.one_liner && <p className="text-muted text-base sm:text-lg">{company.one_liner}</p>}
@@ -50,11 +57,17 @@ async function Company({ params }: PageProps<"/companies/[id]">) {
             {company?.yc_batch && <Chip tone="violet">YC {company.yc_batch}</Chip>}
             <HiringChip hiring={company?.hiring ?? null} />
             {cities.map((c) => (
-              <Link key={c.slug} href={`/cities/${c.slug}`} className="transition hover:opacity-80">
-                <Chip>📍 {c.label}</Chip>
+              <Link key={c.slug} href={`/cities/${c.slug}`} className="rounded-full transition hover:opacity-80">
+                <Chip>
+                  <span aria-hidden>📍</span> {c.label}
+                </Chip>
               </Link>
             ))}
-            {company?.team_size != null && <Chip>👥 {company.team_size} people</Chip>}
+            {company?.team_size != null && (
+              <Chip>
+                <span aria-hidden>👥</span> {company.team_size} people
+              </Chip>
+            )}
           </div>
           {company?.roles_open && company.roles_open.length > 0 && (
             <div>
@@ -68,14 +81,19 @@ async function Company({ params }: PageProps<"/companies/[id]">) {
               </div>
             </div>
           )}
-          <div className="flex flex-wrap gap-4 pt-1 text-sm">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-1 text-sm">
             {company?.website && (
-              <a href={company.website} target="_blank" rel="noreferrer" className="font-semibold text-violet-700 hover:underline dark:text-violet-300">
+              <a
+                href={company.website}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex min-h-10 items-center rounded font-semibold text-violet-700 hover:underline dark:text-violet-300"
+              >
                 Website ↗
               </a>
             )}
             {company?.source_url && (
-              <a href={company.source_url} target="_blank" rel="noreferrer" className="text-muted hover:underline">
+              <a href={company.source_url} target="_blank" rel="noreferrer" className="text-muted inline-flex min-h-10 items-center rounded hover:underline">
                 Source ↗
               </a>
             )}
@@ -102,12 +120,13 @@ async function Company({ params }: PageProps<"/companies/[id]">) {
       <section>
         <SectionTitle title="Outreach log" />
         {events.length === 0 ? (
-          <p className="text-muted text-sm">Nothing logged yet. Status changes and notes show up here.</p>
+          <p className="card text-muted px-5 py-6 text-center text-sm">Nothing logged yet. Status changes and notes show up here.</p>
         ) : (
           <ol className="card divide-y divide-[var(--border)] p-2">
             {events.map((e) => (
               <li key={e.id} className="flex items-start gap-3 px-3 py-3">
                 <span
+                  aria-hidden
                   className={`mt-1.5 size-2 shrink-0 rounded-full ${
                     e.kind === "status_change" ? "bg-glow" : e.kind === "follow_up" ? "bg-sky-400" : "bg-zinc-300 dark:bg-zinc-600"
                   }`}
@@ -118,7 +137,9 @@ async function Company({ params }: PageProps<"/companies/[id]">) {
                     <span className="text-muted"> · </span>
                     <span className="break-words">{e.body}</span>
                   </p>
-                  <p className="text-muted text-xs">{fmt(e.createdAt)}</p>
+                  <p className="text-muted text-xs">
+                    <time dateTime={e.createdAt}>{fmt(e.createdAt)}</time>
+                  </p>
                 </div>
               </li>
             ))}

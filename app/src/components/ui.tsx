@@ -43,8 +43,8 @@ export function HiringChip({ hiring }: { hiring: boolean | null }) {
 export function EmailLine({ contact }: { contact: Contact }) {
   if (!contact.email) return <span className="text-muted text-sm">No email yet</span>;
   return (
-    <span className="flex min-w-0 flex-wrap items-center gap-1.5">
-      <a href={`mailto:${contact.email}`} className="truncate text-sm font-medium hover:underline">
+    <span className="flex min-w-0 max-w-full flex-wrap items-center gap-1.5">
+      <a href={`mailto:${contact.email}`} className="max-w-full truncate rounded text-sm font-medium hover:underline">
         {contact.email}
       </a>
       <CopyButton value={contact.email} />
@@ -57,7 +57,11 @@ export function EmailLine({ contact }: { contact: Contact }) {
         </Chip>
       )}
       {contact.email_confidence === "guessed" && (
-        <span title="This address was guessed from a pattern. It may bounce. Verify before sending.">
+        <span
+          title="This address was guessed from a pattern. It may bounce. Verify before sending."
+          aria-label="Guessed email: may bounce, verify before sending"
+          role="note"
+        >
           <Chip tone="amber">
             <svg viewBox="0 0 20 20" className="size-3 fill-current" aria-hidden>
               <path d="M10 2 1 18h18L10 2zm-1 6h2v5H9V8zm0 6h2v2H9v-2z" />
@@ -77,7 +81,8 @@ export function LinkedInLink({ url }: { url: string | null }) {
       href={url}
       target="_blank"
       rel="noreferrer"
-      className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium text-sky-700 transition hover:bg-sky-50 dark:text-sky-300 dark:hover:bg-sky-500/10"
+      aria-label="LinkedIn profile (opens in new tab)"
+      className="relative inline-flex h-7 items-center gap-1 rounded-full px-2 text-xs font-medium text-sky-700 transition after:absolute after:-inset-x-1 after:-inset-y-1.5 hover:bg-sky-50 dark:text-sky-300 dark:hover:bg-sky-500/10"
     >
       <svg viewBox="0 0 24 24" className="size-3.5 fill-current" aria-hidden>
         <path d="M4.98 3.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5zM3 9h4v12H3zM9 9h3.8v1.7h.05c.53-1 1.83-2.05 3.77-2.05C20.6 8.65 21 11.2 21 14.5V21h-4v-5.8c0-1.4 0-3.2-1.95-3.2S12.8 13.5 12.8 15.1V21H9z" />
@@ -99,13 +104,30 @@ export function SectionTitle({ title, children, sub }: { title: string; sub?: Re
   );
 }
 
-export function Empty({ title, children }: { title: string; children?: ReactNode }) {
+export function Empty({ title, children, action }: { title: string; children?: ReactNode; action?: ReactNode }) {
   return (
-    <div className="card flex flex-col items-center px-6 py-12 text-center">
-      <div className="bg-glow mb-4 size-10 rounded-2xl opacity-80" />
+    <div className="card fade-in flex flex-col items-center px-6 py-12 text-center">
+      <div className="bg-glow mb-4 grid size-11 place-items-center rounded-2xl opacity-90 shadow-sm" aria-hidden>
+        <svg viewBox="0 0 24 24" className="size-5 fill-white">
+          <path d="M12 2c1 3.5 4.5 5.5 4.5 10a4.5 4.5 0 1 1-9 0c0-2 1-3.2 2-4 0 1.6.8 2.7 2 3-.6-3 0-6.3.5-9z" />
+        </svg>
+      </div>
       <p className="font-semibold">{title}</p>
       {children && <div className="text-muted mt-1 max-w-sm text-sm">{children}</div>}
+      {action && <div className="mt-5">{action}</div>}
     </div>
+  );
+}
+
+/** "← Back" link with a comfortable tap target. */
+export function BackLink({ href, children }: { href: string; children: ReactNode }) {
+  return (
+    <Link
+      href={href}
+      className="text-muted -ml-2 inline-flex h-10 items-center gap-1 rounded-full px-2 text-sm font-medium transition hover:text-zinc-900 dark:hover:text-white"
+    >
+      <span aria-hidden>←</span> {children}
+    </Link>
   );
 }
 
@@ -120,28 +142,31 @@ export function Pagination({
   href: (page: number) => string;
 }) {
   if (pages <= 1) return null;
-  const btn =
-    "border-soft rounded-full border bg-[var(--card)] px-4 py-2 text-sm font-medium transition hover:border-violet-300 hover:shadow-sm";
+  const btn = "btn btn-secondary font-medium";
   return (
-    <div className="mt-6 flex items-center justify-center gap-3">
+    <nav className="mt-6 flex items-center justify-center gap-3" aria-label="Pagination">
       {page > 1 ? (
-        <Link href={href(page - 1)} className={btn}>
+        <Link href={href(page - 1)} className={btn} rel="prev">
           ← Prev
         </Link>
       ) : (
-        <span className={`${btn} pointer-events-none opacity-40`}>← Prev</span>
+        <span className={`${btn} pointer-events-none opacity-40`} aria-disabled="true">
+          ← Prev
+        </span>
       )}
-      <span className="text-muted text-sm tabular-nums">
-        {page} / {pages}
+      <span className="text-muted text-sm tabular-nums" aria-current="page">
+        Page {page} of {pages}
       </span>
       {page < pages ? (
-        <Link href={href(page + 1)} className={btn}>
+        <Link href={href(page + 1)} className={btn} rel="next">
           Next →
         </Link>
       ) : (
-        <span className={`${btn} pointer-events-none opacity-40`}>Next →</span>
+        <span className={`${btn} pointer-events-none opacity-40`} aria-disabled="true">
+          Next →
+        </span>
       )}
-    </div>
+    </nav>
   );
 }
 

@@ -4,13 +4,13 @@ import { Suspense } from "react";
 import { CompanyList, ListSkeleton } from "@/components/company-list";
 import { ContactRow } from "@/components/contact-card";
 import { CityContactFilters } from "@/components/city-contact-filters";
-import { Empty, Pagination, withParams } from "@/components/ui";
+import { BackLink, Empty, Pagination, withParams } from "@/components/ui";
 import { isStatus } from "@/lib/outreach/status";
 import { getCity, getCityContacts, parseCompanyQuery } from "@/lib/views";
 
 export default function CityPage(props: PageProps<"/cities/[slug]">) {
   return (
-    <Suspense fallback={<ListSkeleton />}>
+    <Suspense fallback={<CitySkeleton />}>
       <City {...props} />
     </Suspense>
   );
@@ -27,16 +27,15 @@ async function City({ params, searchParams }: PageProps<"/cities/[slug]">) {
 
   return (
     <div className="space-y-6">
-      <Link href="/" className="text-muted text-sm font-medium transition hover:text-zinc-900 dark:hover:text-white">
-        ← All cities
-      </Link>
+      <title>{`${summary.city.label} · Kindling`}</title>
+      <BackLink href="/">All cities</BackLink>
 
       <header className="card relative overflow-hidden rounded-4xl p-6 sm:p-8">
         <div className="hero-blobs" aria-hidden />
         <div className="relative">
           <p className="text-muted text-sm font-medium">City</p>
           <h1 className="mt-1 text-3xl font-extrabold tracking-tight sm:text-4xl">
-            {summary.city.slug === "remote" ? "🌎 " : "📍 "}
+            <span aria-hidden>{summary.city.slug === "remote" ? "🌎 " : "📍 "}</span>
             {summary.city.label}
           </h1>
           <div className="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-sm">
@@ -60,7 +59,8 @@ async function City({ params, searchParams }: PageProps<"/cities/[slug]">) {
             key={key}
             href={key === "companies" ? base : `${base}?tab=contacts`}
             scroll={false}
-            className={`rounded-full px-4 py-1.5 text-sm font-semibold transition ${
+            aria-current={tab === key ? "page" : undefined}
+            className={`inline-flex h-10 items-center rounded-full px-4 text-sm font-semibold transition ${
               tab === key
                 ? "bg-zinc-900 text-white shadow-sm dark:bg-white dark:text-zinc-900"
                 : "text-muted hover:text-zinc-900 dark:hover:text-white"
@@ -76,6 +76,17 @@ async function City({ params, searchParams }: PageProps<"/cities/[slug]">) {
       ) : (
         <Contacts slug={slug} sp={sp} base={base} />
       )}
+    </div>
+  );
+}
+
+function CitySkeleton() {
+  return (
+    <div className="space-y-6" aria-busy="true" aria-label="Loading city">
+      <div className="h-10" />
+      <div className="card h-40 animate-pulse rounded-4xl" />
+      <div className="card h-12 w-64 animate-pulse rounded-full" />
+      <ListSkeleton />
     </div>
   );
 }
@@ -109,15 +120,19 @@ async function Contacts({
   return (
     <div className="space-y-4">
       <CityContactFilters />
-      <p className="text-muted text-sm">
+      <p className="text-muted text-sm" aria-live="polite">
         {total} contact{total === 1 ? "" : "s"}
       </p>
       {rows.length === 0 ? (
-        <Empty title="No contacts here yet">
-          Contacts show up once the scrapers find people at companies in this city.
-        </Empty>
+        opts.q || opts.status !== "all" ? (
+          <Empty title="No contacts match">Try a different search or status.</Empty>
+        ) : (
+          <Empty title="No contacts here yet">
+            Contacts show up once the scrapers find people at companies in this city.
+          </Empty>
+        )
       ) : (
-        <ul className="space-y-2.5">
+        <ul className="fade-in space-y-2.5">
           {rows.map((r) => (
             <li key={r.contact.id}>
               <ContactRow {...r} />

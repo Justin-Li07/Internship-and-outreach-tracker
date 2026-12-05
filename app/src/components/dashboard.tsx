@@ -30,7 +30,9 @@ export async function Dashboard() {
       <div className="card relative overflow-hidden rounded-4xl p-6 sm:p-8">
         <div className="hero-blobs" aria-hidden />
         <div className="relative">
-          <p className="text-muted text-sm font-medium">{greeting()} 👋</p>
+          <p className="text-muted text-sm font-medium">
+            {greeting()} <span aria-hidden>👋</span>
+          </p>
           <h1 className="mt-1 text-3xl font-extrabold tracking-tight sm:text-4xl">
             <span className="tabular-nums">{stats.contacted}</span>
             <span className="text-muted font-bold"> / </span>
@@ -45,6 +47,7 @@ export async function Dashboard() {
             aria-valuemin={0}
             aria-valuemax={100}
             aria-label="Progress toward goal"
+            aria-valuetext={`${stats.contacted} of ${goal} people reached`}
           >
             <div
               className="bg-glow h-full rounded-full shadow-[0_0_20px_rgba(167,123,255,0.45)] transition-[width] duration-700 ease-out"
@@ -74,10 +77,11 @@ export async function Dashboard() {
 
       {/* Status breakdown */}
       <div className="card p-4 sm:p-5">
+        <h2 className="text-muted mb-3 text-xs font-semibold tracking-wide uppercase">By status</h2>
         <div className="flex flex-wrap gap-x-5 gap-y-2.5">
           {STATUSES.filter((s) => s !== "not_contacted").map((s) => (
             <div key={s} className="flex items-center gap-2 text-sm">
-              <span className={`size-2.5 rounded-full ${DOT[s]}`} />
+              <span className={`size-2.5 rounded-full ${DOT[s]}`} aria-hidden />
               <span className="text-muted">{STATUS_LABEL[s]}</span>
               <span className="font-semibold tabular-nums">{stats.byStatus[s]}</span>
             </div>
@@ -93,11 +97,18 @@ function Stat({ label, value, hint, href }: { label: string; value: string | num
     <>
       <p className="text-muted text-xs font-semibold tracking-wide uppercase">{label}</p>
       <p className="mt-1.5 text-2xl font-bold tracking-tight tabular-nums">{value}</p>
-      <p className="text-muted mt-0.5 text-xs">{hint}</p>
+      <p className="text-muted mt-0.5 text-xs">
+        {hint}
+        {href && (
+          <span className="ml-1 inline-block transition-transform group-hover:translate-x-0.5" aria-hidden>
+            →
+          </span>
+        )}
+      </p>
     </>
   );
   return href ? (
-    <Link href={href} className="card card-hover block p-4">
+    <Link href={href} className="card card-hover group block p-4">
       {body}
     </Link>
   ) : (
@@ -107,13 +118,14 @@ function Stat({ label, value, hint, href }: { label: string; value: string | num
 
 export function DashboardSkeleton() {
   return (
-    <div className="space-y-4">
+    <div className="space-y-4" aria-busy="true" aria-label="Loading dashboard">
       <div className="card h-44 animate-pulse rounded-4xl" />
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {[0, 1, 2, 3].map((i) => (
           <div key={i} className="card h-24 animate-pulse" />
         ))}
       </div>
+      <div className="card h-[88px] animate-pulse" />
     </div>
   );
 }

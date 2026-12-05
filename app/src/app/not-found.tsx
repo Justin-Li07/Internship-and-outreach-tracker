@@ -2,16 +2,22 @@ import Link from "next/link";
 
 export default function NotFound() {
   return (
-    <div className="card mx-auto mt-10 max-w-md p-10 text-center">
-      <div className="bg-glow mx-auto mb-4 size-12 rounded-2xl" />
+    <div className="card fade-in mx-auto mt-10 max-w-md p-8 text-center sm:p-10">
+      <div className="bg-glow mx-auto mb-4 grid size-12 place-items-center rounded-2xl text-lg font-extrabold text-white shadow-sm" aria-hidden>
+        ?
+      </div>
       <h1 className="text-xl font-bold">Not found</h1>
-      <p className="text-muted mt-1 text-sm">It may have been removed from the scraped data.</p>
-      <Link
-        href="/"
-        className="mt-5 inline-flex h-9 items-center rounded-full bg-zinc-900 px-4 text-sm font-semibold text-white dark:bg-white dark:text-zinc-900"
-      >
-        Back home
-      </Link>
+      <p className="text-muted mt-1 text-sm">
+        We couldn’t find that page. It may have been removed from the scraped data.
+      </p>
+      <div className="mt-6 flex flex-wrap justify-center gap-2">
+        <Link href="/" className="btn btn-primary">
+          Back home
+        </Link>
+        <Link href="/queue" className="btn btn-secondary">
+          To reach out
+        </Link>
+      </div>
     </div>
   );
 }
