@@ -1,0 +1,135 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { Suspense } from "react";
+import { CompanyList, ListSkeleton } from "@/components/company-list";
+import { ContactRow } from "@/components/contact-card";
+import { CityContactFilters } from "@/components/city-contact-filters";
+import { Empty, Pagination, withParams } from "@/components/ui";
+import { isStatus } from "@/lib/outreach/status";
+import { getCity, getCityContacts, parseCompanyQuery } from "@/lib/views";
+
+export default function CityPage(props: PageProps<"/cities/[slug]">) {
+  return (
+    <Suspense fallback={<ListSkeleton />}>
+      <City {...props} />
+    </Suspense>
+  );
+}
+
+async function City({ params, searchParams }: PageProps<"/cities/[slug]">) {
+  const { slug } = await params;
+  const sp = await searchParams;
+  const summary = await getCity(slug);
+  if (!summary) notFound();
+
+  const tab = sp.tab === "contacts" ? "contacts" : "companies";
+  const base = `/cities/${slug}`;
+
+  return (
+    <div className="space-y-6">
+      <Link href="/" className="text-muted text-sm font-medium transition hover:text-zinc-900 dark:hover:text-white">
+        ← All cities
+      </Link>
+
+      <header className="card relative overflow-hidden rounded-4xl p-6 sm:p-8">
+        <div className="hero-blobs" aria-hidden />
+        <div className="relative">
+          <p className="text-muted text-sm font-medium">City</p>
+          <h1 className="mt-1 text-3xl font-extrabold tracking-tight sm:text-4xl">
+            {summary.city.slug === "remote" ? "🌎 " : "📍 "}
+            {summary.city.label}
+          </h1>
+          <div className="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-sm">
+            <Num n={summary.count} label={summary.count === 1 ? "company" : "companies"} />
+            <Num n={summary.hiring} label="hiring" />
+            <Num n={summary.contacts} label={summary.contacts === 1 ? "contact" : "contacts"} />
+            <Num n={summary.contacted} label="reached" />
+          </div>
+        </div>
+      </header>
+
+      {/* Tabs: Companies | Contacts */}
+      <nav className="border-soft inline-flex rounded-full border bg-[var(--card)] p-1" aria-label="City sections">
+        {(
+          [
+            ["companies", `Companies · ${summary.count}`],
+            ["contacts", `Contacts · ${summary.contacts}`],
+          ] as const
+        ).map(([key, label]) => (
+          <Link
+            key={key}
+            href={key === "companies" ? base : `${base}?tab=contacts`}
+            scroll={false}
+            className={`rounded-full px-4 py-1.5 text-sm font-semibold transition ${
+              tab === key
+                ? "bg-zinc-900 text-white shadow-sm dark:bg-white dark:text-zinc-900"
+                : "text-muted hover:text-zinc-900 dark:hover:text-white"
+            }`}
+          >
+            {label}
+          </Link>
+        ))}
+      </nav>
+
+      {tab === "companies" ? (
+        <CompanyList query={parseCompanyQuery(sp)} basePath={base} fixedCity={slug} />
+      ) : (
+        <Contacts slug={slug} sp={sp} base={base} />
+      )}
+    </div>
+  );
+}
+
+function Num({ n, label }: { n: number; label: string }) {
+  return (
+    <span>
+      <span className="font-bold tabular-nums">{n}</span> <span className="text-muted">{label}</span>
+    </span>
+  );
+}
+
+async function Contacts({
+  slug,
+  sp,
+  base,
+}: {
+  slug: string;
+  sp: Record<string, string | string[] | undefined>;
+  base: string;
+}) {
+  const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) ?? "";
+  const status = first(sp.status);
+  const opts = {
+    q: first(sp.q).trim().slice(0, 100),
+    status: isStatus(status) ? status : ("all" as const),
+    page: Math.max(1, Number.parseInt(first(sp.page), 10) || 1),
+  };
+  const { rows, total, page, pages } = await getCityContacts(slug, opts);
+
+  return (
+    <div className="space-y-4">
+      <CityContactFilters />
+      <p className="text-muted text-sm">
+        {total} contact{total === 1 ? "" : "s"}
+      </p>
+      {rows.length === 0 ? (
+        <Empty title="No contacts here yet">
+          Contacts show up once the scrapers find people at companies in this city.
+        </Empty>
+      ) : (
+        <ul className="space-y-2.5">
+          {rows.map((r) => (
+            <li key={r.contact.id}>
+              <ContactRow {...r} />
+            </li>
+          ))}
+        </ul>
+      )}
+      <Pagination
+        page={page}
+        pages={pages}
+        href={(p) => withParams(base, { tab: "contacts", q: opts.q, status: opts.status, page: p })}
+      />
+    </div>
+  );
+}
