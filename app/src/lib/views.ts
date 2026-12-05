@@ -1,0 +1,307 @@
+import "server-only";
+import { connection } from "next/server";
+import { getScrapedData, type City, type Company, type Contact } from "./data";
+import { UNKNOWN_CITY } from "./data/locations";
+import { getAllOutreach, getGoal } from "./db/repo";
+import {
+  buildQueue,
+  companyStatus,
+  dashboardStats,
+  dueFollowUps,
+  type OutreachRecord,
+} from "./outreach/logic";
+import { PROGRESS_RANK, isStatus, type Status } from "./outreach/status";
+import { today } from "./outreach/dates";
+
+/**
+ * View-model builders for each page. Everything is computed server-side so
+ * the browser only receives one page of rows, however big /data gets.
+ */
+
+export const PAGE_SIZE = 30;
+
+/** Call first in every page: data must be read per request, not at build time. */
+async function load() {
+  await connection();
+  return { data: getScrapedData(), outreach: getAllOutreach(), todayIso: today() };
+}
+
+export async function getDataStatus() {
+  await connection();
+  const d = getScrapedData();
+  return {
+    source: d.source,
+    warnings: d.warnings,
+    companies: d.companies.length,
+    contacts: d.contacts.length,
+    loadedAt: d.loadedAt,
+  };
+}
+
+/* ---------- Dashboard ---------- */
+
+export async function getDashboard() {
+  const { data, outreach, todayIso } = await load();
+  const stats = dashboardStats([...outreach.values()], data.contacts.length, todayIso);
+  const dueCount = dueFollowUps([...outreach.values()], todayIso).length;
+  return { stats, goal: getGoal(), dueCount };
+}
+
+/* ---------- Companies list ---------- */
+
+export type Sort = "name" | "batch" | "contacts" | "status" | "recent";
+export type HiringFilter = "all" | "yes" | "no";
+
+export interface CompanyQuery {
+  q: string;
+  batch: string;
+  city: string; // city slug
+  hiring: HiringFilter;
+  status: Status | "all";
+  sort: Sort;
+  page: number;
+}
+
+type Params = Record<string, string | string[] | undefined>;
+const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) ?? "";
+
+export function parseCompanyQuery(sp: Params): CompanyQuery {
+  const sort = one(sp.sort);
+  const hiring = one(sp.hiring);
+  const status = one(sp.status);
+  const page = Number.parseInt(one(sp.page), 10);
+  return {
+    q: one(sp.q).trim().slice(0, 100),
+    batch: one(sp.batch),
+    city: one(sp.city),
+    hiring: hiring === "yes" || hiring === "no" ? hiring : "all",
+    status: isStatus(status) ? status : "all",
+    sort: (["name", "batch", "contacts", "status", "recent"] as const).includes(sort as Sort)
+      ? (sort as Sort)
+      : "recent",
+    page: Number.isFinite(page) && page > 0 ? page : 1,
+  };
+}
+
+/** YC batches: W25 < X25 (spring) < S25 < F25. Newest first when sorted desc. */
+function batchKey(batch: string | null): number {
+  if (!batch) return -1;
+  const m = /^([WXSF])(\d{2})$/i.exec(batch.trim()) ?? /^(winter|spring|summer|fall)\s*(\d{4})$/i.exec(batch.trim());
+  if (!m) return 0;
+  const season = { w: 1, winter: 1, x: 2, spring: 2, s: 3, summer: 3, f: 4, fall: 4 }[m[1].toLowerCase()] ?? 0;
+  const year = Number(m[2]) % 100;
+  return year * 10 + season;
+}
+
+export interface CompanyRow {
+  company: Company;
+  contactCount: number;
+  status: Status;
+  dueCount: number;
+  cities: City[];
+}
+
+export async function getCompanies(query: CompanyQuery) {
+  const { data, outreach, todayIso } = await load();
+  const q = query.q.toLowerCase();
+
+  let rows: CompanyRow[] = data.companies.map((company) => {
+    const contacts = data.contactsByCompany.get(company.id) ?? [];
+    const ids = contacts.map((c) => c.id);
+    return {
+      company,
+      contactCount: contacts.length,
+      status: companyStatus(ids, outreach),
+      cities: data.citiesByCompany.get(company.id) ?? [UNKNOWN_CITY],
+      dueCount: ids.filter((id) => {
+        const r = outreach.get(id);
+        return r?.nextFollowUp && r.nextFollowUp <= todayIso;
+      }).length,
+    };
+  });
+
+  rows = rows.filter(({ company: c, status, cities }) => {
+    if (query.batch && c.yc_batch !== query.batch) return false;
+    if (query.city && !cities.some((x) => x.slug === query.city)) return false;
+    if (query.hiring === "yes" && c.hiring !== true) return false;
+    if (query.hiring === "no" && c.hiring === true) return false;
+    if (query.status !== "all" && status !== query.status) return false;
+    if (q) {
+      const hay = [c.name, c.one_liner, c.location, c.yc_batch, ...c.roles_open]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+
+  const byName = (a: CompanyRow, b: CompanyRow) => a.company.name.localeCompare(b.company.name);
+  const sorters: Record<Sort, (a: CompanyRow, b: CompanyRow) => number> = {
+    name: byName,
+    batch: (a, b) => batchKey(b.company.yc_batch) - batchKey(a.company.yc_batch) || byName(a, b),
+    contacts: (a, b) => b.contactCount - a.contactCount || byName(a, b),
+    status: (a, b) => PROGRESS_RANK[b.status] - PROGRESS_RANK[a.status] || byName(a, b),
+    recent: (a, b) => b.company.scraped_at.localeCompare(a.company.scraped_at) || byName(a, b),
+  };
+  rows.sort(sorters[query.sort]);
+
+  const total = rows.length;
+  const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const page = Math.min(query.page, pages);
+  return {
+    rows: rows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE),
+    total,
+    page,
+    pages,
+    facets: facets(data.companies, data.citiesByCompany),
+  };
+}
+
+function facets(companies: Company[], citiesByCompany: Map<string, City[]>) {
+  const batches = [...new Set(companies.map((c) => c.yc_batch).filter((b): b is string => !!b))].sort(
+    (a, b) => batchKey(b) - batchKey(a) || a.localeCompare(b),
+  );
+  const cities = new Map<string, { city: City; count: number }>();
+  for (const c of companies) {
+    for (const city of citiesByCompany.get(c.id) ?? []) {
+      const e = cities.get(city.slug) ?? { city, count: 0 };
+      e.count++;
+      cities.set(city.slug, e);
+    }
+  }
+  return { batches, cities: sortCities([...cities.values()]) };
+}
+
+/** Biggest sections first; "Unknown location" always last. */
+function sortCities<T extends { city: City; count: number }>(list: T[]): T[] {
+  return list.sort(
+    (a, b) =>
+      Number(a.city.slug === UNKNOWN_CITY.slug) - Number(b.city.slug === UNKNOWN_CITY.slug) ||
+      b.count - a.count ||
+      a.city.label.localeCompare(b.city.label),
+  );
+}
+
+/* ---------- City sections ---------- */
+
+export interface CitySummary {
+  city: City;
+  count: number; // companies
+  hiring: number;
+  contacts: number;
+  contacted: number;
+}
+
+export async function getCities(): Promise<CitySummary[]> {
+  const { data, outreach } = await load();
+  const map = new Map<string, CitySummary>();
+  for (const company of data.companies) {
+    const contacts = data.contactsByCompany.get(company.id) ?? [];
+    for (const city of data.citiesByCompany.get(company.id) ?? []) {
+      const e = map.get(city.slug) ?? { city, count: 0, hiring: 0, contacts: 0, contacted: 0 };
+      e.count++;
+      if (company.hiring === true) e.hiring++;
+      e.contacts += contacts.length;
+      e.contacted += contacts.filter(
+        (c) => (outreach.get(c.id)?.status ?? "not_contacted") !== "not_contacted",
+      ).length;
+      map.set(city.slug, e);
+    }
+  }
+  return sortCities([...map.values()]);
+}
+
+export async function getCity(slug: string): Promise<CitySummary | null> {
+  return (await getCities()).find((c) => c.city.slug === slug) ?? null;
+}
+
+export interface ContactRow {
+  contact: Contact;
+  company: Company;
+  outreach: OutreachRecord | null;
+}
+
+/** The Contacts subsection of a city: everyone at companies in that city. */
+export async function getCityContacts(
+  slug: string,
+  opts: { q: string; status: Status | "all"; page: number },
+) {
+  const { data, outreach } = await load();
+  const q = opts.q.toLowerCase();
+  let rows: ContactRow[] = [];
+  for (const company of data.companies) {
+    if (!data.citiesByCompany.get(company.id)?.some((c) => c.slug === slug)) continue;
+    for (const contact of data.contactsByCompany.get(company.id) ?? []) {
+      rows.push({ contact, company, outreach: outreach.get(contact.id) ?? null });
+    }
+  }
+  rows = rows.filter(({ contact, company, outreach: o }) => {
+    if (opts.status !== "all" && (o?.status ?? "not_contacted") !== opts.status) return false;
+    if (q) {
+      const hay = [contact.name, contact.title, contact.email, company.name].filter(Boolean).join(" ").toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+  rows.sort(
+    (a, b) =>
+      a.company.name.localeCompare(b.company.name) ||
+      (a.contact.name ?? "").localeCompare(b.contact.name ?? ""),
+  );
+  const total = rows.length;
+  const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const page = Math.min(opts.page, pages);
+  return { rows: rows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE), total, page, pages };
+}
+
+/* ---------- Company page ---------- */
+
+export async function getCompanyDetail(id: string) {
+  const { data, outreach } = await load();
+  const company = data.companiesById.get(id);
+  const contacts = data.contactsByCompany.get(id) ?? [];
+  if (!company && contacts.length === 0) return null;
+  return {
+    company: company ?? null,
+    cities: data.citiesByCompany.get(id) ?? [UNKNOWN_CITY],
+    contacts: contacts
+      .map((contact) => ({ contact, outreach: outreach.get(contact.id) ?? null }))
+      .sort(
+        (a, b) =>
+          PROGRESS_RANK[b.outreach?.status ?? "not_contacted"] -
+            PROGRESS_RANK[a.outreach?.status ?? "not_contacted"] ||
+          (a.contact.name ?? "").localeCompare(b.contact.name ?? ""),
+      ),
+  };
+}
+
+/* ---------- Queue ---------- */
+
+export async function getQueue(limit: number) {
+  const { data, outreach } = await load();
+  const all = buildQueue(data.contacts, data.companiesById, outreach);
+  return { items: all.slice(0, limit), total: all.length };
+}
+
+/* ---------- Today ---------- */
+
+export interface FollowUpItem {
+  record: OutreachRecord;
+  contact: Contact | null;
+  company: Company | null;
+}
+
+export async function getToday() {
+  const { data, outreach, todayIso } = await load();
+  const items: FollowUpItem[] = dueFollowUps([...outreach.values()], todayIso).map((record) => ({
+    record,
+    contact: data.contactsById.get(record.contactId) ?? null,
+    company: data.companiesById.get(record.companyId) ?? null,
+  }));
+  return {
+    todayIso,
+    overdue: items.filter((i) => i.record.nextFollowUp! < todayIso),
+    dueToday: items.filter((i) => i.record.nextFollowUp === todayIso),
+  };
+}
