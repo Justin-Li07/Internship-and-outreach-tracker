@@ -1,26 +1,129 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
+/* Class-based dark mode (toggled on <html>). */
+@custom-variant dark (&:where(.dark, .dark *));
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+@theme {
+  --color-ink: #18181b;
+  --radius-4xl: 2rem;
+}
+
+:root {
+  --bg: #fbfaf8;
+  --card: #ffffff;
+  --border: rgb(24 24 27 / 0.08);
+  --muted: #71717a;
+  --glow: linear-gradient(120deg, #ff7ab6 0%, #ff9f5a 30%, #a77bff 65%, #5b9dff 100%);
+  color-scheme: light;
+}
+
+.dark {
+  --bg: #0c0c10;
+  --card: #15151b;
+  --border: rgb(255 255 255 / 0.08);
+  --muted: #a1a1aa;
+  color-scheme: dark;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--bg);
+  color: var(--color-ink);
+}
+.dark body {
+  color: #f4f4f5;
+}
+
+/* Brand gradient helpers — used sparingly (hero, progress, logo). */
+.bg-glow {
+  background-image: var(--glow);
+}
+.text-glow {
+  background-image: var(--glow);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* Soft blurred blobs behind the hero. */
+.hero-blobs {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  border-radius: inherit;
+}
+.hero-blobs::before,
+.hero-blobs::after {
+  content: "";
+  position: absolute;
+  width: 60%;
+  aspect-ratio: 1;
+  border-radius: 9999px;
+  filter: blur(70px);
+  opacity: 0.45;
+}
+.hero-blobs::before {
+  top: -45%;
+  left: -10%;
+  background: radial-gradient(circle, #ff8fc1, transparent 70%);
+}
+.hero-blobs::after {
+  bottom: -55%;
+  right: -10%;
+  background: radial-gradient(circle, #8fb4ff, transparent 70%);
+}
+.dark .hero-blobs::before,
+.dark .hero-blobs::after {
+  opacity: 0.25;
+}
+
+/* Reusable surfaces. */
+@utility card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 1.5rem;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.03), 0 8px 24px -12px rgb(0 0 0 / 0.08);
+}
+@utility card-hover {
+  transition: transform 160ms ease, box-shadow 160ms ease, border-color 160ms ease;
+  &:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 1px 2px rgb(0 0 0 / 0.04), 0 14px 32px -14px rgb(0 0 0 / 0.18);
+    border-color: rgb(167 123 255 / 0.35);
+  }
+}
+@utility text-muted {
+  color: var(--muted);
+}
+@utility border-soft {
+  border-color: var(--border);
+}
+
+/* Form controls share one look. */
+@utility field {
+  width: 100%;
+  border-radius: 0.875rem;
+  border: 1px solid var(--border);
+  background: var(--card);
+  padding: 0.55rem 0.8rem;
+  font-size: 0.875rem;
+  outline: none;
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+  &:focus {
+    border-color: rgb(167 123 255 / 0.6);
+    box-shadow: 0 0 0 4px rgb(167 123 255 / 0.15);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    animation: none !important;
+  }
 }
