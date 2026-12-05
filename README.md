@@ -12,3 +12,5 @@ A personal tracker for internship outreach to startups. Scrapers collect compani
 
 - Work on your own branch and open a PR. **Never commit directly to `main`.**
 - Scrapers write to `data/companies.jsonl`, `data/contacts_linkedin.jsonl` and `data/contacts_email.jsonl`. See `SCHEMA.md`.
+- **Agents: read [`AGENTS.md`](AGENTS.md)** for branch names, commit rules and the validation step.
+- Check data before committing: `python tools/validate_data.py` (Python 3.8+, no dependencies).
