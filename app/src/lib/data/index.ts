@@ -5,9 +5,11 @@ import { companySchema, contactSchema, type Company, type Contact } from "./sche
 import { parseJsonl } from "./parse";
 import { dedupeCompanies, mergeContacts } from "./merge";
 import { citiesFor, type City } from "./locations";
+import { classifyContactTitle, classifyRoles, type ClassifiedRole } from "./roles";
 
 export type { Company, Contact } from "./schema";
 export type { City } from "./locations";
+export type { ClassifiedRole, RoleCategoryId, RoleSubId, RoleFilter } from "./roles";
 
 const FILES = {
   companies: "companies.jsonl",
@@ -23,6 +25,10 @@ export interface ScrapedData {
   contactsByCompany: Map<string, Contact[]>;
   /** City sections each company belongs to (normalized from `location`). */
   citiesByCompany: Map<string, City[]>;
+  /** Each company's `roles_open`, classified into role sections (sorted, deduped). */
+  rolesByCompany: Map<string, ClassifiedRole[]>;
+  /** Each contact's `title`, classified (null when the title is missing). */
+  rolesByContact: Map<string, ClassifiedRole | null>;
   warnings: string[];
   source: "data" | "fixtures";
   dir: string;
@@ -100,6 +106,10 @@ function load(dir: string, source: ScrapedData["source"]): ScrapedData {
   const companiesById = new Map(companies.map((c) => [c.id, c]));
   const contactsById = new Map(contacts.map((c) => [c.id, c]));
   const citiesByCompany = new Map(companies.map((c) => [c.id, citiesFor(c.location)]));
+  const rolesByCompany = new Map(companies.map((c) => [c.id, classifyRoles(c.roles_open)]));
+  const rolesByContact = new Map(
+    contacts.map((c) => [c.id, c.title?.trim() ? classifyContactTitle(c.title.trim()) : null]),
+  );
   const contactsByCompany = new Map<string, Contact[]>();
   let orphans = 0;
   for (const c of contacts) {
@@ -121,6 +131,8 @@ function load(dir: string, source: ScrapedData["source"]): ScrapedData {
     contactsById,
     contactsByCompany,
     citiesByCompany,
+    rolesByCompany,
+    rolesByContact,
     warnings,
     source,
     dir,

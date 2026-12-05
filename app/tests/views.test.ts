@@ -38,9 +38,17 @@ fs.writeFileSync(
   path.join(dataDir, "companies.jsonl"),
   "﻿" +
     jsonl([
-      co("acme", { hiring: true, scraped_at: "2026-12-02T00:00:00Z" }),
-      co("beta", { location: "BY, Germany", scraped_at: "2026-12-02T08:00:00+05:00" }), // = 03:00Z
-      co("gamma", { location: null, scraped_at: "2026-12-02T01:00:00Z" }),
+      co("acme", {
+        hiring: true,
+        scraped_at: "2026-12-02T00:00:00Z",
+        roles_open: ["Software Engineering Intern", "Account Executive", "Founding Engineer", "Founding Engineer"],
+      }),
+      co("beta", {
+        location: "BY, Germany",
+        scraped_at: "2026-12-02T08:00:00+05:00", // = 03:00Z
+        roles_open: ["AI Research Intern", "Forward Deployed Engineer"],
+      }),
+      co("gamma", { location: null, scraped_at: "2026-12-02T01:00:00Z", roles_open: ["Senior Product Manager"] }),
       '{"id": "broken", ',
       co("acme", { hiring: true, name: "Acme Old", scraped_at: "2026-11-01T00:00:00Z" }),
       co("long", { one_liner: "x".repeat(200_000), location: "Not stated", scraped_at: "2026-11-01T00:00:00Z" }),
@@ -125,6 +133,127 @@ describe("company + city pages", () => {
     const q = views.parseCompanyQuery({ sort: "recent" });
     const { rows } = await views.getCompanies(q);
     expect(rows.map((r) => r.company.id)).toEqual(["beta", "gamma", "acme", "long"]);
+  });
+});
+
+describe("role sections", () => {
+  const ids = (rows: { company: { id: string } }[]) => rows.map((r) => r.company.id).sort();
+  const titles = (roles: { title: string }[]) => roles.map((r) => r.title);
+
+  it("parses ?role= and ?intern=", () => {
+    expect(views.parseCompanyQuery({})).toMatchObject({ role: "", intern: false });
+    expect(views.parseCompanyQuery({ role: "engineering:ai_ml", intern: "1" })).toMatchObject({
+      role: "engineering:ai_ml",
+      intern: true,
+    });
+    expect(views.parseCompanyQuery({ role: "engineering:sales", intern: "0" })).toMatchObject({ role: "", intern: false });
+  });
+
+  it("classifies, dedupes and sorts each company's roles", async () => {
+    const { rows } = await views.getCompanies(views.parseCompanyQuery({}));
+    const acme = rows.find((r) => r.company.id === "acme")!;
+    expect(titles(acme.roles)).toEqual(["Founding Engineer", "Software Engineering Intern", "Account Executive"]);
+    expect(acme.matchedRoles).toEqual(acme.roles);
+    expect(acme.roles[1]).toEqual({
+      title: "Software Engineering Intern",
+      category: "engineering",
+      sub: "software",
+      intern: true,
+    });
+    expect(rows.find((r) => r.company.id === "long")!.roles).toEqual([]);
+    expect((await views.getCompanyDetail("beta"))?.roles.map((r) => r.sub)).toEqual(["forward_deployed", "ai_ml"]);
+  });
+
+  it("filters companies by role section, sub-section and intern", async () => {
+    const get = (sp: Record<string, string>) => views.getCompanies(views.parseCompanyQuery(sp));
+    const eng = await get({ role: "engineering" });
+    expect(ids(eng.rows)).toEqual(["acme", "beta"]);
+    expect(titles(eng.rows.find((r) => r.company.id === "acme")!.matchedRoles)).toEqual([
+      "Founding Engineer",
+      "Software Engineering Intern",
+    ]);
+    expect(ids((await get({ role: "engineering:ai_ml" })).rows)).toEqual(["beta"]);
+    expect(ids((await get({ role: "product" })).rows)).toEqual(["gamma"]);
+    expect(ids((await get({ role: "design" })).rows)).toEqual([]);
+
+    const engInterns = await get({ role: "engineering", intern: "1" });
+    expect(ids(engInterns.rows)).toEqual(["acme", "beta"]);
+    expect(titles(engInterns.rows.find((r) => r.company.id === "beta")!.matchedRoles)).toEqual(["AI Research Intern"]);
+    expect(ids((await get({ role: "engineering:forward_deployed", intern: "1" })).rows)).toEqual([]);
+    expect(ids((await get({ intern: "1" })).rows)).toEqual(["acme", "beta"]);
+    expect(ids((await get({ role: "gtm", intern: "1" })).rows)).toEqual([]);
+
+    // Role filter combines with city and search; search still matches role text.
+    expect(ids((await get({ role: "engineering", city: "san-francisco" })).rows)).toEqual(["acme"]);
+    expect(ids((await get({ q: "forward deployed" })).rows)).toEqual(["beta"]);
+    // Bogus filter = no filter.
+    expect((await get({ role: "bogus" })).total).toBe(4);
+  });
+
+  it("role facets follow the city scope and ignore the role filter", async () => {
+    const { facets } = await views.getCompanies(views.parseCompanyQuery({ city: "san-francisco", role: "product" }));
+    expect(facets.roles.map((f) => f.id)).toEqual(["engineering", "product", "design", "gtm", "operations", "other"]);
+    const eng = facets.roles[0];
+    expect(eng).toMatchObject({ label: "Engineering", companies: 1, roles: 2, interns: 1 });
+    expect(eng.subs).toEqual([
+      { id: "software", label: "Software", companies: 1, roles: 2 },
+      { id: "forward_deployed", label: "Forward Deployed & Solutions", companies: 0, roles: 0 },
+      { id: "ai_ml", label: "AI/ML & Research", companies: 0, roles: 0 },
+      { id: "hardware", label: "Hardware", companies: 0, roles: 0 },
+    ]);
+    expect(facets.roles.find((f) => f.id === "gtm")).toMatchObject({ companies: 1, roles: 1, interns: 0 });
+    expect(facets.roles.find((f) => f.id === "product")).toMatchObject({ companies: 0, roles: 0 });
+
+    const all = (await views.getCompanies(views.parseCompanyQuery({}))).facets.roles;
+    expect(all[0]).toMatchObject({ companies: 2, roles: 4, interns: 2 });
+    // Companies without a known city are in the "unknown" section.
+    const unknown = (await views.getCompanies(views.parseCompanyQuery({ city: "unknown" }))).facets.roles;
+    expect(unknown.find((f) => f.id === "product")).toMatchObject({ companies: 1, roles: 1 });
+  });
+
+  it("getRoleSections counts everywhere or inside one city", async () => {
+    const all = await views.getRoleSections();
+    expect(all.totalRoles).toBe(6);
+    expect(all.totalInterns).toBe(2);
+    expect(all.sections.map((s) => [s.id, s.companies, s.roles])).toEqual([
+      ["engineering", 2, 4],
+      ["product", 1, 1],
+      ["design", 0, 0],
+      ["gtm", 1, 1],
+      ["operations", 0, 0],
+      ["other", 0, 0],
+    ]);
+    const germany = (await views.getCities()).find((c) => c.city.label === "Germany")!.city.slug;
+    const de = await views.getRoleSections(germany);
+    expect(de.totalRoles).toBe(2);
+    expect(de.totalInterns).toBe(1);
+    expect(de.sections[0].subs.map((s) => s.roles)).toEqual([0, 1, 1, 0]);
+    expect((await views.getRoleSections("nowhere")).totalRoles).toBe(0);
+  });
+
+  it("classifies and filters a city's contacts by title", async () => {
+    const opts = { q: "", status: "all" as const, page: 1 };
+    const sf = await views.getCityContacts("san-francisco", opts);
+    expect(sf.rows.map((r) => [r.contact.id, r.role?.category])).toEqual([
+      ["a-eng", "engineering"],
+      ["a-founder", "operations"], // founders → Operations & Business
+    ]);
+    expect(sf.roleFacets.map((f) => [f.id, f.count])).toEqual([
+      ["engineering", 1],
+      ["product", 0],
+      ["design", 0],
+      ["gtm", 0],
+      ["operations", 1],
+      ["other", 0],
+    ]);
+    const eng = await views.getCityContacts("san-francisco", { ...opts, role: "engineering:software" });
+    expect(eng.rows.map((r) => r.contact.id)).toEqual(["a-eng"]);
+    expect(eng.total).toBe(1);
+    expect(eng.roleFacets.find((f) => f.id === "operations")?.count).toBe(1); // facets ignore the filter
+    const ops = await views.getCityContacts("san-francisco", { ...opts, role: "operations" });
+    expect(ops.rows.map((r) => r.contact.id)).toEqual(["a-founder"]);
+    expect((await views.getCityContacts("san-francisco", { ...opts, role: "design" })).total).toBe(0);
+    expect((await views.getCityContacts("san-francisco", { ...opts, role: "junk" })).total).toBe(2);
   });
 });
 

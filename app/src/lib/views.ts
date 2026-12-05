@@ -2,6 +2,15 @@ import "server-only";
 import { connection } from "next/server";
 import { getScrapedData, type City, type Company, type Contact } from "./data";
 import { UNKNOWN_CITY } from "./data/locations";
+import {
+  ROLE_CATEGORIES,
+  matchesRoleFilter,
+  parseRoleFilter,
+  type ClassifiedRole,
+  type RoleCategoryId,
+  type RoleFilter,
+  type RoleSubId,
+} from "./data/roles";
 import { getAllOutreach, getGoal } from "./db/repo";
 import {
   buildQueue,
@@ -63,6 +72,10 @@ export interface CompanyQuery {
   status: Status | "all";
   sort: Sort;
   page: number;
+  /** "" (all), a category id ("engineering") or "category:sub" ("engineering:ai_ml"). */
+  role: RoleFilter;
+  /** Only companies with an intern posting (matching `role`, if set). */
+  intern: boolean;
 }
 
 type Params = Record<string, string | string[] | undefined>;
@@ -73,6 +86,7 @@ export function parseCompanyQuery(sp: Params): CompanyQuery {
   const hiring = one(sp.hiring);
   const status = one(sp.status);
   const page = Number.parseInt(one(sp.page), 10);
+  const intern = one(sp.intern).toLowerCase();
   return {
     q: one(sp.q).trim().slice(0, 100),
     batch: one(sp.batch),
@@ -83,6 +97,8 @@ export function parseCompanyQuery(sp: Params): CompanyQuery {
       ? (sort as Sort)
       : "recent",
     page: Number.isFinite(page) && page > 0 ? page : 1,
+    role: parseRoleFilter(one(sp.role)),
+    intern: intern === "1" || intern === "true" || intern === "yes",
   };
 }
 
@@ -102,16 +118,32 @@ export interface CompanyRow {
   status: Status;
   dueCount: number;
   cities: City[];
+  /** All of the company's open roles, classified, in ROLE_CATEGORIES order then title. */
+  roles: ClassifiedRole[];
+  /** The roles matching the current role/intern filter (= `roles` with no filter). */
+  matchedRoles: ClassifiedRole[];
+}
+
+/** Roles matching a role filter and (optionally) intern-only. */
+function matchRoles(roles: ClassifiedRole[], role: RoleFilter, intern: boolean): ClassifiedRole[] {
+  if (!role && !intern) return roles;
+  return roles.filter((r) => matchesRoleFilter(r, role) && (!intern || r.intern));
 }
 
 export async function getCompanies(query: CompanyQuery) {
   const { data, outreach, todayIso } = await load();
   const q = query.q.toLowerCase();
+  // Older callers may build a CompanyQuery by hand without these.
+  const roleFilter = parseRoleFilter(query.role);
+  const internOnly = query.intern === true;
 
   let rows: CompanyRow[] = data.companies.map((company) => {
     const contacts = data.contactsByCompany.get(company.id) ?? [];
     const ids = contacts.map((c) => c.id);
+    const roles = data.rolesByCompany.get(company.id) ?? [];
     return {
+      roles,
+      matchedRoles: matchRoles(roles, roleFilter, internOnly),
       company,
       contactCount: contacts.length,
       status: companyStatus(ids, outreach),
@@ -120,7 +152,8 @@ export async function getCompanies(query: CompanyQuery) {
     };
   });
 
-  rows = rows.filter(({ company: c, status, cities }) => {
+  rows = rows.filter(({ company: c, status, cities, matchedRoles }) => {
+    if ((roleFilter || internOnly) && matchedRoles.length === 0) return false;
     if (query.batch && c.yc_batch !== query.batch) return false;
     if (query.city && !cities.some((x) => x.slug === query.city)) return false;
     if (query.hiring === "yes" && c.hiring !== true) return false;
@@ -156,7 +189,75 @@ export async function getCompanies(query: CompanyQuery) {
     total,
     page,
     pages,
-    facets: facets(data.companies, data.citiesByCompany),
+    facets: {
+      ...facets(data.companies, data.citiesByCompany),
+      roles: roleFacets(data.companies, data.rolesByCompany, data.citiesByCompany, query.city),
+    },
+  };
+}
+
+/* ---------- Role sections ---------- */
+
+export interface RoleFacet {
+  id: RoleCategoryId;
+  label: string;
+  emoji: string;
+  companies: number; // companies with ≥1 role in this category
+  roles: number; // number of role postings in this category
+  interns: number; // intern postings in this category
+  subs: { id: RoleSubId; label: string; companies: number; roles: number }[]; // ROLE_CATEGORIES order, zero counts included
+}
+
+/** Role-section counts over the companies in a city (or everywhere with no city). */
+function roleFacets(
+  companies: Company[],
+  rolesByCompany: Map<string, ClassifiedRole[]>,
+  citiesByCompany: Map<string, City[]>,
+  citySlug?: string,
+): RoleFacet[] {
+  const out: RoleFacet[] = ROLE_CATEGORIES.map((c) => ({
+    id: c.id,
+    label: c.label,
+    emoji: c.emoji,
+    companies: 0,
+    roles: 0,
+    interns: 0,
+    subs: c.subs.map((s) => ({ id: s.id, label: s.label, companies: 0, roles: 0 })),
+  }));
+  const byId = new Map(out.map((f) => [f.id as string, f]));
+  for (const company of companies) {
+    if (citySlug && !(citiesByCompany.get(company.id) ?? [UNKNOWN_CITY]).some((c) => c.slug === citySlug)) continue;
+    const seenCat = new Set<string>();
+    const seenSub = new Set<string>();
+    for (const r of rolesByCompany.get(company.id) ?? []) {
+      const f = byId.get(r.category)!;
+      const sub = f.subs.find((s) => s.id === r.sub)!;
+      f.roles++;
+      sub.roles++;
+      if (r.intern) f.interns++;
+      if (!seenCat.has(r.category)) {
+        seenCat.add(r.category);
+        f.companies++;
+      }
+      if (!seenSub.has(r.sub)) {
+        seenSub.add(r.sub);
+        sub.companies++;
+      }
+    }
+  }
+  return out;
+}
+
+/** Role sections (with counts) for the home "Roles" grid, optionally inside one city. */
+export async function getRoleSections(
+  citySlug?: string,
+): Promise<{ sections: RoleFacet[]; totalRoles: number; totalInterns: number }> {
+  const { data } = await load();
+  const sections = roleFacets(data.companies, data.rolesByCompany, data.citiesByCompany, citySlug || undefined);
+  return {
+    sections,
+    totalRoles: sections.reduce((n, s) => n + s.roles, 0),
+    totalInterns: sections.reduce((n, s) => n + s.interns, 0),
   };
 }
 
@@ -222,23 +323,38 @@ export interface ContactRow {
   contact: Contact;
   company: Company;
   outreach: OutreachRecord | null;
+  /** The contact's title, classified (null when there is no title). */
+  role: ClassifiedRole | null;
 }
 
 /** The Contacts subsection of a city: everyone at companies in that city. */
 export async function getCityContacts(
   slug: string,
-  opts: { q: string; status: Status | "all"; page: number },
+  opts: { q: string; status: Status | "all"; page: number; role?: RoleFilter },
 ) {
   const { data, outreach } = await load();
   const q = opts.q.toLowerCase();
+  const roleFilter = parseRoleFilter(opts.role);
   let rows: ContactRow[] = [];
   for (const company of data.companies) {
     if (!data.citiesByCompany.get(company.id)?.some((c) => c.slug === slug)) continue;
     for (const contact of data.contactsByCompany.get(company.id) ?? []) {
-      rows.push({ contact, company, outreach: outreach.get(contact.id) ?? null });
+      rows.push({
+        contact,
+        company,
+        outreach: outreach.get(contact.id) ?? null,
+        role: data.rolesByContact.get(contact.id) ?? null,
+      });
     }
   }
-  rows = rows.filter(({ contact, company, outreach: o }) => {
+  // Contacts per role section in this city (before any filter).
+  const roleFacets = ROLE_CATEGORIES.map((c) => ({
+    id: c.id as RoleCategoryId,
+    label: c.label as string,
+    count: rows.filter((r) => r.role?.category === c.id).length,
+  }));
+  rows = rows.filter(({ contact, company, outreach: o, role }) => {
+    if (roleFilter && !(role && matchesRoleFilter(role, roleFilter))) return false;
     if (opts.status !== "all" && (o?.status ?? "not_contacted") !== opts.status) return false;
     if (q) {
       const hay = [contact.name, contact.title, contact.email, company.name].filter(Boolean).join(" ").toLowerCase();
@@ -254,7 +370,7 @@ export async function getCityContacts(
   const total = rows.length;
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const page = Math.min(opts.page, pages);
-  return { rows: rows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE), total, page, pages };
+  return { rows: rows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE), total, page, pages, roleFacets };
 }
 
 /* ---------- Company page ---------- */
@@ -267,8 +383,13 @@ export async function getCompanyDetail(id: string) {
   return {
     company: company ?? null,
     cities: data.citiesByCompany.get(id) ?? [UNKNOWN_CITY],
+    roles: data.rolesByCompany.get(id) ?? [],
     contacts: contacts
-      .map((contact) => ({ contact, outreach: outreach.get(contact.id) ?? null }))
+      .map((contact) => ({
+        contact,
+        outreach: outreach.get(contact.id) ?? null,
+        role: data.rolesByContact.get(contact.id) ?? null,
+      }))
       .sort(
         (a, b) =>
           PROGRESS_RANK[b.outreach?.status ?? "not_contacted"] -
