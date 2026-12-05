@@ -16,7 +16,7 @@ type IsActive = (href: string) => boolean;
 const activeFor =
   (path: string | null): IsActive =>
   (href) =>
-    path != null && (href === "/" ? path === "/" || path.startsWith("/companies") || path.startsWith("/cities") : path.startsWith(href));
+    path != null && (href === "/" ? path === "/" || path.startsWith("/companies") || path.startsWith("/cities") || path.startsWith("/roles") : path.startsWith(href));
 
 /** Reading the URL needs a Suspense boundary; the fallback is the same nav without a highlight. */
 function WithActive({ render }: { render: (isActive: IsActive) => React.ReactNode }) {

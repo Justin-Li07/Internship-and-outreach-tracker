@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { ContactCard } from "@/components/contact-card";
 import { ListSkeleton } from "@/components/company-list";
 import { BackLink, Chip, Empty, HiringChip, SectionTitle, StatusPill } from "@/components/ui";
+import { OpenRoles } from "@/components/roles";
 import { getCompanyEvents } from "@/lib/db/repo";
 import { companyStatus } from "@/lib/outreach/logic";
 import { getCompanyDetail } from "@/lib/views";
@@ -31,7 +32,7 @@ async function Company({ params }: PageProps<"/companies/[id]">) {
   const id = decodeURIComponent((await params).id);
   const detail = await getCompanyDetail(id);
   if (!detail) notFound();
-  const { company, contacts, cities } = detail;
+  const { company, contacts, cities, roles } = detail;
   const events = getCompanyEvents(id);
   const contactNames = new Map(contacts.map(({ contact }) => [contact.id, contact.name ?? "Unknown"]));
   const status = companyStatus(
@@ -69,18 +70,7 @@ async function Company({ params }: PageProps<"/companies/[id]">) {
               </Chip>
             )}
           </div>
-          {company?.roles_open && company.roles_open.length > 0 && (
-            <div>
-              <p className="text-muted mb-1.5 text-xs font-semibold tracking-wide uppercase">Open roles</p>
-              <div className="flex flex-wrap gap-1.5">
-                {company.roles_open.map((r) => (
-                  <Chip key={r} tone="green">
-                    {r}
-                  </Chip>
-                ))}
-              </div>
-            </div>
-          )}
+          {roles.length > 0 && <OpenRoles roles={roles} />}
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-1 text-sm">
             {company?.website && (
               <a
