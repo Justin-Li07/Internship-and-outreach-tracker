@@ -6,9 +6,10 @@ import {
   companyStatus,
   dashboardStats,
   dueFollowUps,
+  isDue,
   type OutreachRecord,
 } from "../src/lib/outreach/logic";
-import { addDays, startOfWeek } from "../src/lib/outreach/dates";
+import { addDays, isISODate, startOfWeek } from "../src/lib/outreach/dates";
 
 const TODAY = "2026-12-05"; // a Saturday
 const NOW = "2026-12-05T12:00:00.000Z";
@@ -131,5 +132,69 @@ describe("follow-ups and stats", () => {
     ]);
     expect(companyStatus(["a", "b", "c"], m)).toBe("replied");
     expect(companyStatus([], m)).toBe("not_contacted");
+  });
+});
+
+describe("hardening", () => {
+  it("isISODate rejects impossible calendar days instead of rolling over", () => {
+    expect(isISODate("2026-02-28")).toBe(true);
+    expect(isISODate("2028-02-29")).toBe(true);
+    expect(isISODate("2026-02-31")).toBe(false);
+    expect(isISODate("2026-13-01")).toBe(false);
+    expect(isISODate("2026-12-5")).toBe(false);
+    expect(isISODate(20261205)).toBe(false);
+  });
+
+  it("reopening a terminal contact schedules a new follow-up", () => {
+    const ghosted = rec({ status: "ghosted", contactedOn: "2026-11-01", nextFollowUp: null });
+    const r = applyUpdate(ghosted, base, { status: "replied" }, TODAY, NOW);
+    expect(r.nextFollowUp).toBe(addDays(TODAY, 5));
+    expect(r.repliedOn).toBe(TODAY);
+    // A normal step forward keeps "no follow-up" as the user left it.
+    const c = rec({ status: "contacted", contactedOn: "2026-11-01", nextFollowUp: null });
+    expect(applyUpdate(c, base, { status: "replied" }, TODAY, NOW).nextFollowUp).toBeNull();
+  });
+
+  it("week counts include Monday and today, exclude last Sunday and the future", () => {
+    const s = dashboardStats(
+      [
+        rec({ contactId: "a", contactedOn: "2026-11-30" }), // Monday
+        rec({ contactId: "b", contactedOn: "2026-11-29" }), // Sunday before
+        rec({ contactId: "c", contactedOn: TODAY }),
+        rec({ contactId: "d", contactedOn: "2026-12-06" }), // tomorrow
+      ],
+      4,
+      TODAY,
+    );
+    expect(s.week.sent).toBe(2);
+  });
+
+  it("'not contacted' ignores tracking rows for contacts gone from /data", () => {
+    const scraped = new Set(["a", "b", "c"]);
+    const s = dashboardStats(
+      [rec({ contactId: "a" }), rec({ contactId: "gone" }), rec({ contactId: "b", status: "not_contacted" })],
+      scraped,
+      TODAY,
+    );
+    expect(s.byStatus.not_contacted).toBe(2); // b and c
+    expect(s.contacted).toBe(2); // a and gone: you did reach out to them
+  });
+
+  it("isDue skips terminal statuses and future dates", () => {
+    expect(isDue(rec({ nextFollowUp: TODAY }), TODAY)).toBe(true);
+    expect(isDue(rec({ nextFollowUp: "2026-12-06" }), TODAY)).toBe(false);
+    expect(isDue(rec({ nextFollowUp: "2026-12-01", status: "rejected" }), TODAY)).toBe(false);
+    expect(isDue(undefined, TODAY)).toBe(false);
+  });
+
+  it("queue puts orphan contacts after known companies on ties", () => {
+    const companies = new Map([["zed", company("zed", false, "Zed")]]);
+    const q = buildQueue(
+      [contact("orphan", "aaa-missing", null, null), contact("known", "zed", null, null)],
+      companies,
+      new Map(),
+    );
+    expect(q.map((i) => i.contact.id)).toEqual(["known", "orphan"]);
+    expect(q[1].company).toBeNull();
   });
 });

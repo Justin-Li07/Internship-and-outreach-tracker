@@ -17,6 +17,12 @@ export function getAllOutreach(): Map<string, OutreachRecord> {
   return new Map(rows.map((r) => [r.contactId, toRecord(r)]));
 }
 
+/** One contact's record (a primary-key lookup, not a full table scan). */
+export function getOutreach(contactId: string): OutreachRecord | null {
+  const row = getDb().select().from(outreach).where(eq(outreach.contactId, contactId)).get();
+  return row ? toRecord(row) : null;
+}
+
 export interface OutreachEvent {
   id: number;
   contactId: string;

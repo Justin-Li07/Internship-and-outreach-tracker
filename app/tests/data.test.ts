@@ -105,3 +105,33 @@ describe("contact merge", () => {
     expect(out).toEqual([expect.objectContaining({ name: "New" })]);
   });
 });
+
+describe("parse/merge edge cases", () => {
+  it("handles a BOM at the start of the file and very long lines", () => {
+    const long = "x".repeat(1_000_000);
+    const text = "﻿" + [
+      '{"id":"a","name":"A","scraped_at":"2026-12-01T00:00:00Z"}',
+      JSON.stringify({ id: "b", name: "B", one_liner: long, scraped_at: "2026-12-01T00:00:00Z" }),
+    ].join("\n");
+    const { records, warnings } = parseJsonl(text, companySchema, "companies.jsonl");
+    expect(warnings).toEqual([]);
+    expect(records.map((r) => r.id)).toEqual(["a", "b"]);
+    expect(records[1].one_liner).toHaveLength(1_000_000);
+  });
+
+  it("compares scraped_at as instants across time zones", () => {
+    // 09:00-05:00 is 14:00Z, which is newer than 12:00Z even though it sorts lower as text.
+    const a = contact({ title: "Old", scraped_at: "2026-12-01T12:00:00Z" });
+    const b = contact({ title: "New", scraped_at: "2026-12-01T09:00:00-05:00" });
+    expect(mergeContactPair(a, b).title).toBe("New");
+    expect(mergeContactPair(b, a).title).toBe("New");
+  });
+
+  it("merges duplicate ids inside one file, newest wins", () => {
+    const out = mergeContacts([
+      contact({ title: "First", scraped_at: "2026-12-03T00:00:00Z" }),
+      contact({ title: "Stale", email: "x@co.com", scraped_at: "2026-12-01T00:00:00Z" }),
+    ]);
+    expect(out).toEqual([expect.objectContaining({ title: "First", email: "x@co.com" })]);
+  });
+});

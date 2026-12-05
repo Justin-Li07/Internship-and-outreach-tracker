@@ -6,8 +6,10 @@ import { getAllOutreach, getGoal } from "./db/repo";
 import {
   buildQueue,
   companyStatus,
+  compareText,
   dashboardStats,
   dueFollowUps,
+  isDue,
   type OutreachRecord,
 } from "./outreach/logic";
 import { PROGRESS_RANK, isStatus, type Status } from "./outreach/status";
@@ -42,8 +44,9 @@ export async function getDataStatus() {
 
 export async function getDashboard() {
   const { data, outreach, todayIso } = await load();
-  const stats = dashboardStats([...outreach.values()], data.contacts.length, todayIso);
-  const dueCount = dueFollowUps([...outreach.values()], todayIso).length;
+  const stats = dashboardStats([...outreach.values()], data.contactsById, todayIso);
+  let dueCount = 0;
+  for (const r of outreach.values()) if (isDue(r, todayIso)) dueCount++;
   return { stats, goal: getGoal(), dueCount };
 }
 
@@ -113,10 +116,7 @@ export async function getCompanies(query: CompanyQuery) {
       contactCount: contacts.length,
       status: companyStatus(ids, outreach),
       cities: data.citiesByCompany.get(company.id) ?? [UNKNOWN_CITY],
-      dueCount: ids.filter((id) => {
-        const r = outreach.get(id);
-        return r?.nextFollowUp && r.nextFollowUp <= todayIso;
-      }).length,
+      dueCount: ids.filter((id) => isDue(outreach.get(id), todayIso)).length,
     };
   });
 
@@ -136,13 +136,15 @@ export async function getCompanies(query: CompanyQuery) {
     return true;
   });
 
-  const byName = (a: CompanyRow, b: CompanyRow) => a.company.name.localeCompare(b.company.name);
+  const byName = (a: CompanyRow, b: CompanyRow) => compareText(a.company.name, b.company.name);
+  // scraped_at strings may use different offsets ("Z" vs "-05:00"), so compare as instants.
+  const scrapedMs = new Map(rows.map((r) => [r.company.id, Date.parse(r.company.scraped_at)]));
   const sorters: Record<Sort, (a: CompanyRow, b: CompanyRow) => number> = {
     name: byName,
     batch: (a, b) => batchKey(b.company.yc_batch) - batchKey(a.company.yc_batch) || byName(a, b),
     contacts: (a, b) => b.contactCount - a.contactCount || byName(a, b),
     status: (a, b) => PROGRESS_RANK[b.status] - PROGRESS_RANK[a.status] || byName(a, b),
-    recent: (a, b) => b.company.scraped_at.localeCompare(a.company.scraped_at) || byName(a, b),
+    recent: (a, b) => scrapedMs.get(b.company.id)! - scrapedMs.get(a.company.id)! || byName(a, b),
   };
   rows.sort(sorters[query.sort]);
 
@@ -160,7 +162,7 @@ export async function getCompanies(query: CompanyQuery) {
 
 function facets(companies: Company[], citiesByCompany: Map<string, City[]>) {
   const batches = [...new Set(companies.map((c) => c.yc_batch).filter((b): b is string => !!b))].sort(
-    (a, b) => batchKey(b) - batchKey(a) || a.localeCompare(b),
+    (a, b) => batchKey(b) - batchKey(a) || compareText(a, b),
   );
   const cities = new Map<string, { city: City; count: number }>();
   for (const c of companies) {
@@ -179,7 +181,7 @@ function sortCities<T extends { city: City; count: number }>(list: T[]): T[] {
     (a, b) =>
       Number(a.city.slug === UNKNOWN_CITY.slug) - Number(b.city.slug === UNKNOWN_CITY.slug) ||
       b.count - a.count ||
-      a.city.label.localeCompare(b.city.label),
+      compareText(a.city.label, b.city.label),
   );
 }
 
@@ -246,8 +248,8 @@ export async function getCityContacts(
   });
   rows.sort(
     (a, b) =>
-      a.company.name.localeCompare(b.company.name) ||
-      (a.contact.name ?? "").localeCompare(b.contact.name ?? ""),
+      compareText(a.company.name, b.company.name) ||
+      compareText(a.contact.name ?? "", b.contact.name ?? ""),
   );
   const total = rows.length;
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
@@ -271,7 +273,7 @@ export async function getCompanyDetail(id: string) {
         (a, b) =>
           PROGRESS_RANK[b.outreach?.status ?? "not_contacted"] -
             PROGRESS_RANK[a.outreach?.status ?? "not_contacted"] ||
-          (a.contact.name ?? "").localeCompare(b.contact.name ?? ""),
+          compareText(a.contact.name ?? "", b.contact.name ?? ""),
       ),
   };
 }
@@ -294,11 +296,12 @@ export interface FollowUpItem {
 
 export async function getToday() {
   const { data, outreach, todayIso } = await load();
-  const items: FollowUpItem[] = dueFollowUps([...outreach.values()], todayIso).map((record) => ({
-    record,
-    contact: data.contactsById.get(record.contactId) ?? null,
-    company: data.companiesById.get(record.companyId) ?? null,
-  }));
+  const items: FollowUpItem[] = dueFollowUps([...outreach.values()], todayIso).map((record) => {
+    const contact = data.contactsById.get(record.contactId) ?? null;
+    // Prefer the contact's current company (it can change between scrapes).
+    const companyId = contact?.company_id ?? record.companyId;
+    return { record, contact, company: data.companiesById.get(companyId) ?? null };
+  });
   return {
     todayIso,
     overdue: items.filter((i) => i.record.nextFollowUp! < todayIso),

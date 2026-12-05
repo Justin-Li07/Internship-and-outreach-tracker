@@ -60,10 +60,22 @@ function signature(dir: string): string {
     .join("|");
 }
 
+/**
+ * Runs on every request, so stat first and only read small files (a file of
+ * just whitespace or a BOM still counts as empty). Big files are never read here.
+ */
 function hasRealData(dir: string): boolean {
   return Object.values(FILES).some((f) => {
-    const text = readIfExists(path.join(dir, f));
-    return text != null && text.trim().length > 0;
+    const file = path.join(dir, f);
+    let size: number;
+    try {
+      size = fs.statSync(file).size;
+    } catch {
+      return false;
+    }
+    if (size === 0) return false;
+    if (size > 4096) return true;
+    return (readIfExists(file) ?? "").trim().length > 0;
   });
 }
 

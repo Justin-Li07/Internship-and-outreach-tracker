@@ -33,8 +33,11 @@ export function daysBetween(fromIso: string, toIso: string): number {
   return Math.round((fromISODate(toIso).getTime() - fromISODate(fromIso).getTime()) / 86_400_000);
 }
 
+/** A real calendar day as "YYYY-MM-DD" ("2026-02-31" is rejected, not rolled over). */
 export function isISODate(s: unknown): s is string {
-  return typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(fromISODate(s).getTime());
+  if (typeof s !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
+  const d = fromISODate(s);
+  return !Number.isNaN(d.getTime()) && toISODate(d) === s;
 }
 
 /** "Today", "Tomorrow", "3 days ago", or "Dec 9". */

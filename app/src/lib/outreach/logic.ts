@@ -61,9 +61,13 @@ export function applyUpdate(
     if (REPLIED.has(status) && !repliedOn) repliedOn = todayIso;
     // Moving back to "contacted" undoes a reply; "ghosted" after a reply keeps it.
     if (status === "contacted") repliedOn = null;
+    const prevStatus = prev?.status ?? "not_contacted";
     if (TERMINAL.has(status)) nextFollowUp = null;
-    else if (!nextFollowUp && (prev?.status ?? "not_contacted") === "not_contacted") {
+    else if (!nextFollowUp && prevStatus === "not_contacted") {
       nextFollowUp = addDays(contactedOn, DEFAULT_FOLLOW_UP_DAYS);
+    } else if (!nextFollowUp && TERMINAL.has(prevStatus)) {
+      // Reopened (e.g. ghosted → replied): its follow-up was cleared, so schedule a new one.
+      nextFollowUp = addDays(todayIso, DEFAULT_FOLLOW_UP_DAYS);
     }
   }
 
@@ -122,18 +126,31 @@ export function buildQueue(
       if (title) return title;
       const email = emailRank(a.contact) - emailRank(b.contact);
       if (email) return email;
-      const co = (a.company?.name ?? "").localeCompare(b.company?.name ?? "");
+      // Contacts whose company is missing from companies.jsonl go after known companies.
+      const orphan = Number(!a.company) - Number(!b.company);
+      if (orphan) return orphan;
+      const co = compareText(a.company?.name ?? a.contact.company_id, b.company?.name ?? b.contact.company_id);
       if (co) return co;
-      return (a.contact.name ?? "").localeCompare(b.contact.name ?? "");
+      return compareText(a.contact.name ?? "", b.contact.name ?? "") || compareText(a.contact.id, b.contact.id);
     });
 }
+
+/**
+ * Locale-aware string compare. One shared Intl.Collator is much faster than
+ * String#localeCompare when sorting tens of thousands of rows.
+ */
+export const compareText = new Intl.Collator("en", { sensitivity: "base", numeric: true }).compare;
 
 /* ---------- Follow-ups ---------- */
 
 /** Follow-ups due today or overdue, oldest first. */
+export function isDue(r: OutreachRecord | undefined | null, todayIso: string): boolean {
+  return !!r?.nextFollowUp && r.nextFollowUp <= todayIso && !TERMINAL.has(r.status);
+}
+
 export function dueFollowUps(records: OutreachRecord[], todayIso: string): OutreachRecord[] {
   return records
-    .filter((r) => r.nextFollowUp && r.nextFollowUp <= todayIso && !TERMINAL.has(r.status))
+    .filter((r) => isDue(r, todayIso))
     .sort((a, b) => a.nextFollowUp!.localeCompare(b.nextFollowUp!));
 }
 
@@ -147,12 +164,25 @@ export interface DashboardStats {
   week: { start: string; sent: number; replies: number };
 }
 
-/** `totalContacts` = scraped contacts, so "not contacted" includes untracked ones. */
+/** Scraped contact ids (a Map or Set works). */
+export interface ContactIds {
+  readonly size: number;
+  has(id: string): boolean;
+}
+
+/**
+ * `scraped` = the scraped contacts, so "not contacted" includes untracked ones.
+ * Pass the id map/set (preferred) so tracking rows for contacts that have since
+ * disappeared from /data don't shrink the "not contacted" count; a plain number
+ * is still accepted and treats every record as a scraped contact.
+ */
 export function dashboardStats(
   records: OutreachRecord[],
-  totalContacts: number,
+  scraped: number | ContactIds,
   todayIso: string,
 ): DashboardStats {
+  const totalContacts = typeof scraped === "number" ? scraped : scraped.size;
+  const inData = (id: string) => typeof scraped === "number" || scraped.has(id);
   const byStatus = Object.fromEntries(STATUSES.map((s) => [s, 0])) as Record<Status, number>;
   let contacted = 0;
   let replied = 0;
@@ -160,14 +190,15 @@ export function dashboardStats(
   let replies = 0;
   const weekStart = startOfWeek(todayIso);
 
+  let tracked = 0; // scraped contacts that are past "not contacted"
   for (const r of records) {
     byStatus[r.status]++;
+    if (r.status !== "not_contacted" && inData(r.contactId)) tracked++;
     if (r.status !== "not_contacted") contacted++;
     if (r.repliedOn) replied++;
     if (r.contactedOn && r.contactedOn >= weekStart && r.contactedOn <= todayIso) sent++;
     if (r.repliedOn && r.repliedOn >= weekStart && r.repliedOn <= todayIso) replies++;
   }
-  const tracked = records.length - byStatus.not_contacted;
   byStatus.not_contacted = Math.max(0, totalContacts - tracked);
 
   return {

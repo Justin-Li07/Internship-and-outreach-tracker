@@ -25,11 +25,24 @@ const ALIASES: Record<string, string> = {
   "bay area": "San Francisco",
   "sf bay area": "San Francisco",
   "san francisco bay area": "San Francisco",
+  // Bay Area cities group with San Francisco.
+  "palo alto": "San Francisco",
+  "menlo park": "San Francisco",
+  "mountain view": "San Francisco",
+  "sunnyvale": "San Francisco",
+  "san mateo": "San Francisco",
+  "redwood city": "San Francisco",
+  "san jose": "San Francisco",
+  "oakland": "San Francisco",
+  "berkeley": "San Francisco",
+  "south san francisco": "San Francisco",
   // Other common spellings
   la: "Los Angeles",
   "los angeles": "Los Angeles",
   "washington dc": "Washington, DC",
   "washington d.c.": "Washington, DC",
+  "washington, dc": "Washington, DC",
+  "washington, d.c.": "Washington, DC",
   dc: "Washington, DC",
   "toronto": "Toronto",
   gta: "Toronto",
@@ -43,6 +56,10 @@ const ALIASES: Record<string, string> = {
   "seattle": "Seattle",
   "austin": "Austin",
   "chicago": "Chicago",
+  bengaluru: "Bengaluru",
+  bangalore: "Bengaluru",
+  delhi: "Delhi",
+  "new delhi": "Delhi",
   "remote": "Remote",
   "anywhere": "Remote",
   "worldwide": "Remote",
@@ -61,6 +78,9 @@ const COUNTRIES: Record<string, string> = {
   india: "India",
 };
 
+/** Placeholder values that mean "we don't know". */
+const UNKNOWN_VALUES = new Set(["not stated", "n/a", "na", "unknown", "tbd", "tba", "null", "none", "-"]);
+
 export const UNKNOWN_CITY: City = { slug: "unknown", label: "Unknown location" };
 
 export function slugify(label: string): string {
@@ -77,33 +97,54 @@ export function slugify(label: string): string {
 const titleCase = (s: string) =>
   s.toLowerCase().replace(/(^|[\s-])\p{L}/gu, (m) => m.toUpperCase());
 
-function cityFromPart(part: string): string | null {
+interface Place {
+  label: string;
+  /** Only a country/region was given (e.g. "BY, Germany"), not a city. */
+  countryOnly: boolean;
+  /** Country named in the same part, if any (last comma part). */
+  country: string | null;
+}
+
+const countryOf = (part: string) => COUNTRIES[part] ?? titleCase(part);
+
+function placeFromPart(part: string): Place | null {
   const clean = part
-    .replace(/\(.*?\)/g, " ") // "Toronto (Hybrid)"
     .replace(/\b(hybrid|on-?site|in office|hq)\b/gi, " ")
     .replace(/\s+/g, " ")
     .trim();
-  if (!clean) return null;
   const lower = clean.toLowerCase();
-  if (ALIASES[lower]) return ALIASES[lower];
-  if (COUNTRIES[lower]) return COUNTRIES[lower];
-  if (/\bremote\b/.test(lower)) return "Remote";
+  if (!lower || UNKNOWN_VALUES.has(lower)) return null;
+  const city = (label: string, country: string | null = null): Place => ({ label, countryOnly: false, country });
+  if (ALIASES[lower]) return city(ALIASES[lower]);
+  if (COUNTRIES[lower]) return { label: COUNTRIES[lower], countryOnly: true, country: COUNTRIES[lower] };
+  if (/\bremote\b/.test(lower)) return city("Remote");
 
   // "City, Region[, Country]" → look at the city first.
-  const [first] = lower.split(",").map((s) => s.trim());
-  if (ALIASES[first]) return ALIASES[first];
-  if (COUNTRIES[first]) return COUNTRIES[first];
-  return titleCase(clean.split(",")[0].trim());
+  const parts = clean.split(",").map((s) => s.trim()).filter(Boolean);
+  const lowerParts = parts.map((s) => s.toLowerCase());
+  const country = parts.length > 1 ? countryOf(lowerParts[parts.length - 1]) : null;
+  const twoParts = lowerParts.slice(0, 2).join(", "); // "washington, dc"
+  if (ALIASES[twoParts]) return city(ALIASES[twoParts], country);
+  if (ALIASES[lowerParts[0]]) return city(ALIASES[lowerParts[0]], country);
+  if (COUNTRIES[lowerParts[0]]) return { label: COUNTRIES[lowerParts[0]], countryOnly: true, country: COUNTRIES[lowerParts[0]] };
+  if (UNKNOWN_VALUES.has(lowerParts[0])) return null;
+  // "BY, Germany" / "CT, Spain": a bare region code is not a city → use the country.
+  if (/^[A-Z]{2,3}$/.test(parts[0]) && country) return { label: country, countryOnly: true, country };
+  return city(titleCase(parts[0]), country);
 }
 
 /** A company can list several places ("SF / NYC"), so this returns a list. */
 export function citiesFor(location: string | null): City[] {
-  if (!location || !location.trim()) return [UNKNOWN_CITY];
-  const parts = location.split(/\s*(?:\/|;|\||\+|&|\bor\b|\band\b|·)\s*/i);
+  // Drop parentheticals first so "(US, Canada team)" can't be split or read as a city.
+  const text = (location ?? "").replace(/\([^)]*\)?/g, " ");
+  if (UNKNOWN_VALUES.has(text.trim().toLowerCase())) return [UNKNOWN_CITY]; // "N/A" before splitting on "/"
+  const parts = text.split(/\s*(?:\/|;|\||\+|&|\bor\b|\band\b|·)\s*/i);
+  const places = parts.map(placeFromPart).filter((p): p is Place => p != null);
+  // "Barcelona, CT, Spain; CT, Spain" → the region-only part adds nothing.
+  const kept = places.filter(
+    (p) => !p.countryOnly || !places.some((o) => !o.countryOnly && o.country === p.country),
+  );
   const seen = new Map<string, City>();
-  for (const p of parts) {
-    const label = cityFromPart(p);
-    if (label) seen.set(slugify(label), { slug: slugify(label), label });
-  }
+  for (const { label } of kept) seen.set(slugify(label), { slug: slugify(label), label });
   return seen.size ? [...seen.values()] : [UNKNOWN_CITY];
 }
