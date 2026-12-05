@@ -1,36 +1,42 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Kindling: internship outreach tracker (app)
 
-## Getting Started
+Next.js 16 + TypeScript + Tailwind v4, with SQLite (Drizzle + better-sqlite3) for **your tracking data only**.
+Scraped companies and contacts stay in `../data/*.jsonl` and are read on each request. They're only re-parsed when a file changes, or when you press **Sync**.
 
-First, run the development server:
+## Run locally
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+cd app
+npm install
+npm run dev          # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+- No `/data` yet? The app shows the fake records in `fixtures/` and a banner says so.
+- Tracking data lives in `app/.local/tracker.db` (gitignored). It's created and migrated automatically.
+- `npm test` runs the unit and SQLite tests. `npm run build && npm start` runs a production build.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+### Env vars (optional)
+| var          | default               | meaning                                   |
+|--------------|-----------------------|-------------------------------------------|
+| `DATA_DIR`   | `../data`             | where the scraped JSONL files are         |
+| `TRACKER_DB` | `.local/tracker.db`   | SQLite file for your tracking data        |
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Pages
+- `/` has the dashboard (editable goal and progress, counts by status, reply rate, this week), the **city sections**, and the full company list (search, filters, sort).
+- `/cities/[slug]` shows one city, with **Companies** and **Contacts** tabs.
+- `/companies/[id]` shows company info, contacts with outreach tracking, and the outreach log.
+- `/queue` is the to-reach-out list, best first, with one-click **Mark contacted** (today, follow-up in 5 days).
+- `/today` lists follow-ups due today or overdue.
 
-## Learn More
+## Code map
+```
+src/lib/data/       read + validate JSONL, merge contacts, city grouping (locations.ts)
+src/lib/db/         Drizzle schema, client (auto-migrates), repo (reads/writes + log)
+src/lib/outreach/   pure logic: statuses, date rules, queue order, stats (unit-tested)
+src/lib/views.ts    per-page queries (filter/sort/paginate on the server)
+src/lib/drafting/   seam for AI email drafting (buildDraftContext), not used yet
+src/app/actions.ts  server actions (all writes)
+```
 
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- **New location spellings:** add them to `ALIASES` in `src/lib/data/locations.ts`.
+- **Schema changes to the tracking DB:** edit `src/lib/db/schema.ts`, then run `npx drizzle-kit generate`.
