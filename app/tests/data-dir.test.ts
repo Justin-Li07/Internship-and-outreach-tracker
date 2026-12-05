@@ -4,7 +4,7 @@ import path from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { clearScrapedDataCache, getScrapedData } from "../src/lib/data";
 
-const dir = fs.mkdtempSync(path.join(os.tmpdir(), "kindling-data-"));
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), "internsync-data-"));
 process.env.DATA_DIR = dir;
 afterAll(() => fs.rmSync(dir, { recursive: true, force: true }));
 

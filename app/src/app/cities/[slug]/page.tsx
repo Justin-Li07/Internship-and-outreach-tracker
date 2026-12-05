@@ -29,10 +29,10 @@ async function City({ params, searchParams }: PageProps<"/cities/[slug]">) {
 
   return (
     <div className="space-y-6">
-      <title>{`${summary.city.label} · Kindling`}</title>
+      <title>{`${summary.city.label} · InternSync`}</title>
       <BackLink href="/">All cities</BackLink>
 
-      <header className="card relative overflow-hidden rounded-4xl p-6 sm:p-8">
+      <header className="card rise relative overflow-hidden rounded-4xl p-6 sm:p-8">
         <div className="hero-blobs" aria-hidden />
         <div className="relative">
           <p className="text-muted text-sm font-medium">City</p>
@@ -177,7 +177,7 @@ async function Contacts({
           </Empty>
         )
       ) : (
-        <ul className="fade-in space-y-2.5">
+        <ul className="stagger space-y-2.5">
           {rows.map((r) => (
             <li key={r.contact.id}>
               <ContactRow {...r} />

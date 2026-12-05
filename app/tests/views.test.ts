@@ -9,7 +9,7 @@ import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { addDays, today } from "../src/lib/outreach/dates";
 
-const dir = fs.mkdtempSync(path.join(os.tmpdir(), "kindling-views-"));
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), "internsync-views-"));
 const dataDir = path.join(dir, "data");
 fs.mkdirSync(dataDir);
 process.env.DATA_DIR = dataDir;

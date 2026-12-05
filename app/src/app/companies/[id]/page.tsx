@@ -42,11 +42,11 @@ async function Company({ params }: PageProps<"/companies/[id]">) {
 
   return (
     <div className="space-y-8">
-      <title>{`${company?.name ?? "Company"} · Kindling`}</title>
+      <title>{`${company?.name ?? "Company"} · InternSync`}</title>
       <BackLink href="/#companies">All companies</BackLink>
 
       {/* Company info */}
-      <header className="card relative overflow-hidden rounded-4xl p-6 sm:p-8">
+      <header className="card rise relative overflow-hidden rounded-4xl p-6 sm:p-8">
         <div className="hero-blobs" aria-hidden />
         <div className="relative space-y-3">
           <div className="flex flex-wrap items-start justify-between gap-3">

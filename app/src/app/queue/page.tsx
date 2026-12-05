@@ -39,7 +39,7 @@ async function Queue({ searchParams }: PageProps<"/queue">) {
       <p className="text-muted text-sm">
         {total} {total === 1 ? "person" : "people"} waiting · “Mark contacted” sets today and a follow-up in 5 days
       </p>
-      <ol className="fade-in space-y-2.5">
+      <ol className="stagger space-y-2.5">
         {items.map(({ contact, company }, i) => (
           <li key={contact.id} className="card card-hover flex flex-col gap-3 p-4 sm:flex-row sm:items-center">
             <span className="text-muted hidden w-6 shrink-0 text-right text-sm font-semibold tabular-nums sm:block" aria-hidden>

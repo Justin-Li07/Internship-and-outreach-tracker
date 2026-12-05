@@ -39,10 +39,10 @@ async function Role({ params, searchParams }: PageProps<"/roles/[category]">) {
 
   return (
     <div className="space-y-6">
-      <title>{`${meta.label} roles · Kindling`}</title>
+      <title>{`${meta.label} roles · InternSync`}</title>
       <BackLink href="/#roles">All role sections</BackLink>
 
-      <header className="card relative overflow-hidden rounded-4xl p-6 sm:p-8">
+      <header className="card rise relative overflow-hidden rounded-4xl p-6 sm:p-8">
         <div className="hero-blobs" aria-hidden />
         <div className="relative">
           <p className="text-muted text-sm font-medium">

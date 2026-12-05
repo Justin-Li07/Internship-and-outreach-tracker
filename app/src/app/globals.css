@@ -13,6 +13,7 @@
 }
 
 :root {
+  --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
   --bg: #fbfaf8;
   --card: #ffffff;
   --border: rgb(24 24 27 / 0.08);
@@ -48,37 +49,139 @@ body {
   color: transparent;
 }
 
-/* Soft blurred blobs behind the hero. */
+/* Soft blurred colour orbs behind hero cards, slowly drifting. */
 .hero-blobs {
   position: absolute;
   inset: 0;
   overflow: hidden;
   pointer-events: none;
   border-radius: inherit;
+  background:
+    radial-gradient(40% 60% at 70% 20%, rgb(255 159 90 / 0.20), transparent 70%);
+  animation: orb-breathe 9s ease-in-out infinite alternate;
 }
 .hero-blobs::before,
 .hero-blobs::after {
   content: "";
   position: absolute;
-  width: 60%;
+  width: 65%;
   aspect-ratio: 1;
   border-radius: 9999px;
-  filter: blur(70px);
-  opacity: 0.45;
+  filter: blur(60px);
+  opacity: 0.5;
+  will-change: transform;
 }
 .hero-blobs::before {
-  top: -45%;
-  left: -10%;
-  background: radial-gradient(circle, #ff8fc1, transparent 70%);
+  top: -50%;
+  left: -15%;
+  background: radial-gradient(circle, #ff8fc1, transparent 68%);
+  animation: orb-drift-a 16s ease-in-out infinite alternate;
 }
 .hero-blobs::after {
-  bottom: -55%;
-  right: -10%;
-  background: radial-gradient(circle, #8fb4ff, transparent 70%);
+  bottom: -60%;
+  right: -15%;
+  background: radial-gradient(circle, #8fb4ff 0%, #b79bff 35%, transparent 68%);
+  animation: orb-drift-b 19s ease-in-out infinite alternate;
+}
+.dark .hero-blobs {
+  background: radial-gradient(40% 60% at 70% 20%, rgb(255 159 90 / 0.10), transparent 70%);
 }
 .dark .hero-blobs::before,
 .dark .hero-blobs::after {
-  opacity: 0.25;
+  opacity: 0.3;
+}
+@keyframes orb-drift-a {
+  to {
+    transform: translate(18%, 22%) scale(1.15);
+  }
+}
+@keyframes orb-drift-b {
+  to {
+    transform: translate(-20%, -18%) scale(1.1);
+  }
+}
+@keyframes orb-breathe {
+  to {
+    background-position: 30% 10%;
+    opacity: 0.85;
+  }
+}
+
+/* Page-wide aurora glow at the top, very subtle. */
+.aurora {
+  position: fixed;
+  inset: -20vh -10vw auto;
+  height: 70vh;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(35% 45% at 20% 35%, rgb(255 143 193 / 0.16), transparent 70%),
+    radial-gradient(30% 40% at 55% 20%, rgb(255 159 90 / 0.12), transparent 70%),
+    radial-gradient(35% 45% at 85% 35%, rgb(143 180 255 / 0.16), transparent 70%);
+  filter: blur(20px);
+  animation: aurora-shift 22s ease-in-out infinite alternate;
+}
+.dark .aurora {
+  opacity: 0.55;
+}
+@keyframes aurora-shift {
+  50% {
+    transform: translate3d(3%, 2%, 0) scale(1.05);
+  }
+  to {
+    transform: translate3d(-3%, 1%, 0) scale(1.02);
+  }
+}
+
+/* Gradient text that slowly pans. */
+.text-glow-animated {
+  background-image: linear-gradient(90deg, #ff7ab6, #ff9f5a, #a77bff, #5b9dff, #ff7ab6);
+  background-size: 300% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: text-pan 8s linear infinite;
+}
+@keyframes text-pan {
+  to {
+    background-position: 300% 0;
+  }
+}
+
+/* Progress bar: grows in, then a light shimmer passes over it. */
+.progress-fill {
+  position: relative;
+  overflow: hidden;
+  transform-origin: left;
+  animation: grow-x 1.2s var(--ease-out-soft) 250ms both;
+}
+.progress-fill::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.55), transparent);
+  transform: translateX(-100%);
+  animation: shimmer 2.8s ease-in-out 1.6s infinite;
+}
+@keyframes grow-x {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes shimmer {
+  60%,
+  to {
+    transform: translateX(100%);
+  }
+}
+
+/* Header: thin gradient hairline under the blur. */
+.header-line {
+  position: absolute;
+  inset: auto 0 -1px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgb(255 122 182 / 0.5), rgb(167 123 255 / 0.5), rgb(91 157 255 / 0.5), transparent);
+  opacity: 0.6;
 }
 
 /* Reusable surfaces. */
@@ -111,6 +214,23 @@ body {
   }
 }
 @utility btn-primary {
+  position: relative;
+  overflow: hidden;
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(105deg, transparent 30%, rgb(255 255 255 / 0.28) 50%, transparent 70%);
+    transform: translateX(-120%);
+    pointer-events: none;
+  }
+  &:hover:not(:disabled)::after {
+    transform: translateX(120%);
+    transition: transform 700ms var(--ease-out-soft);
+  }
+  .dark &::after {
+    background: linear-gradient(105deg, transparent 30%, rgb(167 123 255 / 0.25) 50%, transparent 70%);
+  }
   background: #18181b;
   color: #fff;
   box-shadow: 0 1px 2px rgb(0 0 0 / 0.08);
@@ -144,18 +264,54 @@ body {
   }
 }
 @utility card-hover {
-  transition: transform 160ms ease, box-shadow 160ms ease, border-color 160ms ease;
-  &:active {
-    transform: scale(0.995);
+  position: relative;
+  isolation: isolate;
+  transition: transform 260ms var(--ease-out-soft), box-shadow 260ms var(--ease-out-soft), border-color 260ms ease;
+  /* Gradient edge, faded in on hover. */
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    border-radius: inherit;
+    padding: 1px;
+    background: var(--glow);
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    opacity: 0;
+    transition: opacity 260ms ease;
+    pointer-events: none;
+  }
+  /* Soft light that follows the cursor (position set by <Spotlight />). */
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    background: radial-gradient(420px circle at var(--mx, 50%) var(--my, 0%), rgb(167 123 255 / 0.10), rgb(255 122 182 / 0.05) 35%, transparent 60%);
+    opacity: 0;
+    transition: opacity 300ms ease;
+    pointer-events: none;
   }
   &:hover {
-    transform: translateY(-1px);
-    box-shadow: 0 1px 2px rgb(0 0 0 / 0.04), 0 14px 32px -14px rgb(0 0 0 / 0.18);
-    border-color: rgb(167 123 255 / 0.35);
+    transform: translateY(-3px);
+    box-shadow: 0 1px 2px rgb(0 0 0 / 0.04), 0 22px 44px -20px rgb(120 80 220 / 0.30);
+    border-color: transparent;
+  }
+  &:hover::before,
+  &:hover::after {
+    opacity: 1;
+  }
+  &:active {
+    transform: translateY(-1px) scale(0.995);
   }
   .dark &:hover {
-    box-shadow: 0 14px 32px -14px rgb(0 0 0 / 0.6);
-    border-color: rgb(167 123 255 / 0.3);
+    box-shadow: 0 22px 44px -20px rgb(0 0 0 / 0.7), 0 0 0 1px rgb(167 123 255 / 0.08);
+  }
+  .dark &::after {
+    background: radial-gradient(420px circle at var(--mx, 50%) var(--my, 0%), rgb(167 123 255 / 0.16), rgb(255 122 182 / 0.06) 35%, transparent 60%);
   }
 }
 @utility text-muted {
@@ -210,11 +366,53 @@ summary::-webkit-details-marker {
 @keyframes fade-up {
   from {
     opacity: 0;
-    transform: translateY(4px);
+    transform: translateY(10px);
+  }
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.985);
+    filter: blur(4px);
   }
 }
 .fade-in {
-  animation: fade-up 240ms ease-out both;
+  animation: fade-up 420ms var(--ease-out-soft) both;
+}
+.rise {
+  animation: rise 700ms var(--ease-out-soft) both;
+  animation-delay: var(--delay, 0ms);
+}
+
+/* Children enter one after another. */
+.stagger > * {
+  animation: rise 650ms var(--ease-out-soft) both;
+}
+.stagger > :nth-child(1) { animation-delay: 40ms; }
+.stagger > :nth-child(2) { animation-delay: 90ms; }
+.stagger > :nth-child(3) { animation-delay: 140ms; }
+.stagger > :nth-child(4) { animation-delay: 190ms; }
+.stagger > :nth-child(5) { animation-delay: 240ms; }
+.stagger > :nth-child(6) { animation-delay: 290ms; }
+.stagger > :nth-child(7) { animation-delay: 340ms; }
+.stagger > :nth-child(8) { animation-delay: 390ms; }
+.stagger > :nth-child(9) { animation-delay: 430ms; }
+.stagger > :nth-child(10) { animation-delay: 470ms; }
+.stagger > :nth-child(n + 11) { animation-delay: 500ms; }
+
+/* Scroll reveal (<Reveal>). Only hides content when JS is running. */
+.js .reveal {
+  opacity: 0;
+  transform: translateY(24px);
+  transition: opacity 800ms var(--ease-out-soft), transform 800ms var(--ease-out-soft);
+}
+.js .reveal.is-visible {
+  opacity: 1;
+  transform: none;
+}
+/* Staggered children wait until their section is revealed. */
+.js .reveal:not(.is-visible) .stagger > * {
+  animation-play-state: paused;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -224,6 +422,10 @@ summary::-webkit-details-marker {
     transition: none !important;
     animation: none !important;
     scroll-behavior: auto !important;
+  }
+  .js .reveal {
+    opacity: 1;
+    transform: none;
   }
 }
 

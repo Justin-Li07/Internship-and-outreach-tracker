@@ -1,4 +1,4 @@
-# Kindling: internship outreach tracker (app)
+# InternSync: internship outreach tracker (app)
 
 Next.js 16 + TypeScript + Tailwind v4, with SQLite (Drizzle + better-sqlite3) for **your tracking data only**.
 Scraped companies and contacts stay in `../data/*.jsonl` and are read on each request. They're only re-parsed when a file changes, or when you press **Sync**.

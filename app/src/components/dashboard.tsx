@@ -2,6 +2,7 @@ import Link from "next/link";
 import { getDashboard } from "@/lib/views";
 import { STATUS_LABEL, STATUSES, type Status } from "@/lib/outreach/status";
 import { GoalEditor } from "./goal-editor";
+import { CountUp } from "./motion";
 
 const DOT: Record<Status, string> = {
   not_contacted: "bg-zinc-300 dark:bg-zinc-600",
@@ -27,14 +28,14 @@ export async function Dashboard() {
   return (
     <section className="space-y-4">
       {/* Hero: goal + progress */}
-      <div className="card relative overflow-hidden rounded-4xl p-6 sm:p-8">
+      <div className="card rise relative overflow-hidden rounded-4xl p-6 sm:p-8">
         <div className="hero-blobs" aria-hidden />
         <div className="relative">
           <p className="text-muted text-sm font-medium">
             {greeting()} <span aria-hidden>👋</span>
           </p>
           <h1 className="mt-1 text-3xl font-extrabold tracking-tight sm:text-4xl">
-            <span className="tabular-nums">{stats.contacted}</span>
+            <CountUp value={stats.contacted} />
             <span className="text-muted font-bold"> / </span>
             <GoalEditor goal={goal} />
             <span className="text-muted ml-2 text-lg font-semibold sm:text-xl">people reached</span>
@@ -50,7 +51,7 @@ export async function Dashboard() {
             aria-valuetext={`${stats.contacted} of ${goal} people reached`}
           >
             <div
-              className="bg-glow h-full rounded-full shadow-[0_0_20px_rgba(167,123,255,0.45)] transition-[width] duration-700 ease-out"
+              className="bg-glow progress-fill h-full rounded-full shadow-[0_0_20px_rgba(167,123,255,0.45)] transition-[width] duration-700 ease-out"
               style={{ width: `${Math.max(pct, stats.contacted > 0 ? 3 : 0)}%` }}
             />
           </div>
@@ -68,7 +69,7 @@ export async function Dashboard() {
       </div>
 
       {/* Key numbers */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <div className="stagger grid grid-cols-2 gap-3 sm:grid-cols-4">
         <Stat label="Reply rate" value={replyRate} hint={`${stats.replied} of ${stats.contacted} replied`} />
         <Stat label="Sent this week" value={stats.week.sent} hint="since Monday" />
         <Stat label="Replies this week" value={stats.week.replies} hint="since Monday" />
@@ -76,7 +77,7 @@ export async function Dashboard() {
       </div>
 
       {/* Status breakdown */}
-      <div className="card p-4 sm:p-5">
+      <div className="card rise p-4 sm:p-5" style={{ ["--delay" as string]: "320ms" }}>
         <h2 className="text-muted mb-3 text-xs font-semibold tracking-wide uppercase">By status</h2>
         <div className="flex flex-wrap gap-x-5 gap-y-2.5">
           {STATUSES.filter((s) => s !== "not_contacted").map((s) => (
@@ -96,7 +97,9 @@ function Stat({ label, value, hint, href }: { label: string; value: string | num
   const body = (
     <>
       <p className="text-muted text-xs font-semibold tracking-wide uppercase">{label}</p>
-      <p className="mt-1.5 text-2xl font-bold tracking-tight tabular-nums">{value}</p>
+      <p className="mt-1.5 text-2xl font-bold tracking-tight tabular-nums">
+        <CountUp value={value} />
+      </p>
       <p className="text-muted mt-0.5 text-xs">
         {hint}
         {href && (
@@ -112,7 +115,7 @@ function Stat({ label, value, hint, href }: { label: string; value: string | num
       {body}
     </Link>
   ) : (
-    <div className="card p-4">{body}</div>
+    <div className="card card-hover p-4">{body}</div>
   );
 }
 

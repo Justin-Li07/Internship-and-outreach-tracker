@@ -73,7 +73,7 @@ export function GoalEditor({ goal }: { goal: number }) {
       aria-label={`Goal: ${goal}. Edit goal`}
       className="group inline-flex min-h-10 items-baseline gap-1 rounded-xl px-1 tabular-nums transition hover:bg-violet-50 dark:hover:bg-violet-500/10"
     >
-      <span className="text-glow">{goal}</span>
+      <span className="text-glow-animated">{goal}</span>
       {/* Always faintly visible so it's discoverable on touch screens. */}
       <svg
         viewBox="0 0 20 20"

@@ -157,7 +157,7 @@ export async function RoleGrid() {
 
   return (
     <div className="space-y-3">
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="stagger grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {visible.map((s) => (
           <RoleCard key={s.id} section={s} />
         ))}

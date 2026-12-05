@@ -4,6 +4,7 @@ import { CompanyList, ListSkeleton } from "@/components/company-list";
 import { Dashboard, DashboardSkeleton } from "@/components/dashboard";
 import { DataBanner } from "@/components/data-banner";
 import { RoleGrid, RoleGridSkeleton } from "@/components/roles";
+import { Reveal } from "@/components/motion";
 import { SectionTitle } from "@/components/ui";
 import { parseCompanyQuery } from "@/lib/views";
 
@@ -18,26 +19,26 @@ export default function Home({ searchParams }: PageProps<"/">) {
         <Dashboard />
       </Suspense>
 
-      <section>
+      <Reveal as="section">
         <SectionTitle title="Cities" sub="Companies grouped by where they are. Tap a city to see its companies and contacts." />
         <Suspense fallback={<CityGridSkeleton />}>
           <CityGrid />
         </Suspense>
-      </section>
+      </Reveal>
 
-      <section id="roles">
+      <Reveal as="section" id="roles">
         <SectionTitle title="Roles" sub="Open roles sorted into sections. Tap one to see every company hiring for it." />
         <Suspense fallback={<RoleGridSkeleton />}>
           <RoleGrid />
         </Suspense>
-      </section>
+      </Reveal>
 
-      <section id="companies">
+      <Reveal as="section" id="companies">
         <SectionTitle title="All companies" />
         <Suspense fallback={<ListSkeleton />}>
           <Companies searchParams={searchParams} />
         </Suspense>
-      </section>
+      </Reveal>
     </div>
   );
 }

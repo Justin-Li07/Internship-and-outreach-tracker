@@ -3,7 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-const dir = fs.mkdtempSync(path.join(os.tmpdir(), "kindling-test-"));
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), "internsync-test-"));
 process.env.TRACKER_DB = path.join(dir, "test.db");
 
 type Repo = typeof import("../src/lib/db/repo");

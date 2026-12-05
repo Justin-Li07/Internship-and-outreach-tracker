@@ -53,7 +53,7 @@ export async function CompanyList({
       {rows.length === 0 ? (
         <Empty title="No companies match">Try a different search, or hit “Clear filters” above.</Empty>
       ) : (
-        <ul className="fade-in space-y-2.5">
+        <ul className="stagger space-y-2.5">
           {rows.map(({ company: c, contactCount, status, dueCount, cities, roles, matchedRoles }) => (
             <li key={c.id}>
               <Link href={`/companies/${encodeURIComponent(c.id)}`} className="card card-hover block p-4 sm:p-5">

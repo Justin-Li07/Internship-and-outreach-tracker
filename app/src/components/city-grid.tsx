@@ -26,7 +26,7 @@ export async function CityGrid() {
     return <Empty title="No cities yet">Cities appear once companies with a location are synced.</Empty>;
 
   return (
-    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+    <div className="stagger grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
       {cities.map((c, i) => (
         <Link
           key={c.city.slug}

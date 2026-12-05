@@ -28,20 +28,25 @@ function Active({ render }: { render: (isActive: IsActive) => React.ReactNode })
 
 export function Logo() {
   return (
-    <Link href="/" aria-label="Kindling home" className="group -ml-1 flex items-center gap-2 rounded-xl p-1 font-bold tracking-tight">
-      <span className="bg-glow grid size-8 place-items-center rounded-xl shadow-sm transition-transform group-hover:rotate-6">
-        <svg viewBox="0 0 24 24" className="size-4.5 fill-white" aria-hidden>
-          <path d="M12 2c1 3.5 4.5 5.5 4.5 10a4.5 4.5 0 1 1-9 0c0-2 1-3.2 2-4 0 1.6.8 2.7 2 3-.6-3 0-6.3.5-9z" />
+    <Link href="/" aria-label="InternSync home" className="group -ml-1 flex items-center gap-2 rounded-xl p-1 font-bold tracking-tight">
+      <span className="bg-glow grid size-8 place-items-center rounded-xl shadow-[0_4px_14px_-4px_rgba(167,123,255,0.6)] transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:rotate-180">
+        {/* Two arrows chasing each other: "sync". */}
+        <svg viewBox="0 0 24 24" className="size-4.5 fill-none stroke-white" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+          <path d="M19.5 9A8 8 0 0 0 5.2 7.2L4 8.5M4 4v4.5h4.5" />
+          <path d="M4.5 15a8 8 0 0 0 14.3 1.8l1.2-1.3M20 20v-4.5h-4.5" />
         </svg>
       </span>
-      <span className="text-lg">Kindling</span>
+      <span className="text-lg">
+        Intern<span className="text-glow-animated">Sync</span>
+      </span>
     </Link>
   );
 }
 
 export function Header() {
   return (
-    <header className="border-soft sticky top-0 z-30 border-b bg-[var(--bg)]/80 backdrop-blur-xl">
+    <header className="sticky top-0 z-30 bg-[var(--bg)]/70 backdrop-blur-xl backdrop-saturate-150">
+      <div className="header-line" aria-hidden />
       <div className="mx-auto flex h-16 max-w-5xl items-center gap-4 px-4 sm:px-6">
         <Logo />
         <nav aria-label="Main" className="ml-4 hidden items-center gap-1 sm:flex">

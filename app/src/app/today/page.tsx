@@ -40,7 +40,7 @@ function Group({ title, tone, items, todayIso }: { title: string; tone: string; 
       <h2 className={`mb-3 text-sm font-bold tracking-wide uppercase ${tone}`}>
         {title} · {items.length}
       </h2>
-      <ul className="fade-in space-y-2.5">
+      <ul className="stagger space-y-2.5">
         {items.map(({ record, contact, company }) => (
           <li key={record.contactId} className="card p-4 sm:p-5">
             <div className="flex items-start justify-between gap-3">
