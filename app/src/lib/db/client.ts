@@ -9,12 +9,12 @@ import * as schema from "./schema";
 type DB = BetterSQLite3Database<typeof schema>;
 
 function open(): DB {
-  const file = path.resolve(process.env.TRACKER_DB ?? path.join(process.cwd(), ".local", "tracker.db"));
+  const file = path.resolve(/*turbopackIgnore: true*/ process.env.TRACKER_DB ?? path.join(process.cwd(), ".local", "tracker.db"));
   fs.mkdirSync(path.dirname(file), { recursive: true });
   const sqlite = new Database(file);
   sqlite.pragma("journal_mode = WAL");
   const db = drizzle(sqlite, { schema });
-  migrate(db, { migrationsFolder: path.join(process.cwd(), "drizzle") });
+  migrate(db, { migrationsFolder: path.join(/*turbopackIgnore: true*/ process.cwd(), "drizzle") });
   return db;
 }
 
