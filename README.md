@@ -1,6 +1,6 @@
 # Internship & Outreach Tracker
 
-A personal tracker for internship outreach to startups. Scrapers collect companies and contacts and the app tracks outreach.
+A personal tracker for internship outreach to startups. Scrapers collect companies and contacts and the app tracks outreach and internship postings
 
 ## Ownership rules (humans and agents)
 
